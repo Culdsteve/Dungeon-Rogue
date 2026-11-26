@@ -1,0 +1,1134 @@
+{
+ "autoLength": true,
+ "bars": 6,
+ "bpm": 60.0,
+ "complexity": 0.5,
+ "format": "DungeonRogueLoop",
+ "key": 4,
+ "loopType": "Loop",
+ "master": {
+  "ceilingDb": -1.0,
+  "dynEq": true,
+  "harshMaxDb": 3.0,
+  "limiterGainDb": 0.0,
+  "lowMaxDb": 2.0,
+  "trimDb": 0.0
+ },
+ "mood": "Crypt",
+ "name": "crypt procession",
+ "progression": "1:8 4:8 1:4 5:4",
+ "progressionName": "Tomb Procession",
+ "scale": "Phrygian",
+ "seed": 11,
+ "seedLocked": false,
+ "speed": 1.0,
+ "strumDir": 0,
+ "strumEnds": 0,
+ "strumOn": false,
+ "targetSeconds": 30.0,
+ "tracks": [
+  {
+   "colour": 4287609087,
+   "density": 0.5,
+   "locked": false,
+   "mix": {
+    "comp": {
+     "attackMs": 30.0,
+     "makeup": 0.0,
+     "on": true,
+     "ratio": 3.0,
+     "releaseMs": 100.0,
+     "threshold": -22.0
+    },
+    "eq": {
+     "carveFreq": 1500.0,
+     "carveGain": -2.0,
+     "carveQ": 1.2000000476837158,
+     "harshFreq": 3500.0,
+     "harshGain": -2.5,
+     "harshQ": 2.5,
+     "hpf": 120.0,
+     "hpfSlope": 24,
+     "lpf": 14000.0,
+     "mudFreq": 300.0,
+     "mudGain": -2.0,
+     "mudQ": 1.0,
+     "on": true,
+     "preset": "Role Default"
+    },
+    "fx": {
+     "chorus": 0.0,
+     "delay": 0.0,
+     "echo": 0.0,
+     "reverb": 0.0,
+     "unison": 0.0
+    },
+    "trimDb": -11.0
+   },
+   "mute": false,
+   "name": "Pads/Strings",
+   "notes": [
+    [
+     52,
+     0.0,
+     3.92,
+     88
+    ],
+    [
+     55,
+     0.0,
+     3.92,
+     96
+    ],
+    [
+     59,
+     0.0,
+     3.92,
+     91
+    ],
+    [
+     52,
+     4.0,
+     1.96,
+     85
+    ],
+    [
+     55,
+     4.0,
+     1.96,
+     86
+    ],
+    [
+     59,
+     4.0,
+     1.96,
+     86
+    ],
+    [
+     52,
+     6.0,
+     1.96,
+     86
+    ],
+    [
+     55,
+     6.0,
+     1.96,
+     85
+    ],
+    [
+     59,
+     6.0,
+     1.96,
+     85
+    ],
+    [
+     52,
+     8.0,
+     3.92,
+     95
+    ],
+    [
+     57,
+     8.0,
+     3.92,
+     90
+    ],
+    [
+     60,
+     8.0,
+     3.92,
+     90
+    ],
+    [
+     52,
+     12.0,
+     1.96,
+     83
+    ],
+    [
+     57,
+     12.0,
+     1.96,
+     85
+    ],
+    [
+     60,
+     12.0,
+     1.96,
+     78
+    ],
+    [
+     52,
+     14.0,
+     1.96,
+     83
+    ],
+    [
+     57,
+     14.0,
+     1.96,
+     79
+    ],
+    [
+     60,
+     14.0,
+     1.96,
+     83
+    ],
+    [
+     52,
+     16.0,
+     1.96,
+     92
+    ],
+    [
+     55,
+     16.0,
+     1.96,
+     93
+    ],
+    [
+     59,
+     16.0,
+     1.96,
+     94
+    ],
+    [
+     52,
+     18.0,
+     0.98,
+     78
+    ],
+    [
+     55,
+     18.0,
+     0.98,
+     82
+    ],
+    [
+     59,
+     18.0,
+     0.98,
+     78
+    ],
+    [
+     52,
+     19.0,
+     0.98,
+     82
+    ],
+    [
+     55,
+     19.0,
+     0.98,
+     80
+    ],
+    [
+     59,
+     19.0,
+     0.98,
+     86
+    ],
+    [
+     53,
+     20.0,
+     1.96,
+     92
+    ],
+    [
+     59,
+     20.0,
+     1.96,
+     92
+    ],
+    [
+     62,
+     20.0,
+     1.96,
+     91
+    ],
+    [
+     53,
+     22.0,
+     0.98,
+     82
+    ],
+    [
+     59,
+     22.0,
+     0.98,
+     79
+    ],
+    [
+     62,
+     22.0,
+     0.98,
+     82
+    ],
+    [
+     53,
+     23.0,
+     0.98,
+     79
+    ],
+    [
+     59,
+     23.0,
+     0.98,
+     79
+    ],
+    [
+     62,
+     23.0,
+     0.98,
+     79
+    ]
+   ],
+   "pan": 0.0,
+   "patch": {
+    "aA": 1.2000000476837158,
+    "aD": 1.0,
+    "aR": 2.799999952316284,
+    "aS": 0.800000011920929,
+    "category": "Choir",
+    "cents2": 9.0,
+    "chorus": 0.3499999940395355,
+    "crushBits": 16.0,
+    "crushRate": 1.0,
+    "cutoff": 3200.0,
+    "delayBeats": 0.75,
+    "delayFeedback": 0.3499999940395355,
+    "delayMix": 0.0,
+    "drive": 0.0,
+    "fA": 0.30000001192092896,
+    "fD": 1.0,
+    "fR": 1.5,
+    "fS": 0.5,
+    "filterEnv": 0.0,
+    "filterType": 1,
+    "fmIndex": 0.0,
+    "fmRatio": 2.0,
+    "gain": 0.699999988079071,
+    "glide": 0.0,
+    "hiss": 0.0,
+    "keytrack": 0.5,
+    "lfoAmp": 0.0,
+    "lfoCutoff": 0.0,
+    "lfoPitch": 4.0,
+    "lfoRate": 4.5,
+    "mix2": 0.5,
+    "name": "Crypt Choir",
+    "noise": 0.0,
+    "pitchDecay": 0.07999999821186066,
+    "pitchEnv": 0.0,
+    "pulseWidth": 0.5,
+    "pwm": 0.0,
+    "resonance": 0.15000000596046448,
+    "reverbDamp": 0.44999998807907104,
+    "reverbMix": 0.5,
+    "reverbSize": 0.9200000166893005,
+    "semi2": 0.0,
+    "spread": 14.0,
+    "unison": 3,
+    "vowel": 0,
+    "wave1": 4,
+    "wave2": 4,
+    "width": 1.0,
+    "wow": 0.25
+   },
+   "pluginDesc": "",
+   "pluginState": "",
+   "preset": "Abyss Tidal",
+   "range": 1.0,
+   "rhythm": "",
+   "role": "Pads/Strings",
+   "seed": 2309864338,
+   "selected": true,
+   "solo": false,
+   "strum": 0.0,
+   "volume": 1.0
+  },
+  {
+   "colour": 4293444935,
+   "density": 0.5,
+   "locked": false,
+   "mix": {
+    "comp": {
+     "attackMs": 15.0,
+     "makeup": 0.0,
+     "on": true,
+     "ratio": 3.0,
+     "releaseMs": 80.0,
+     "threshold": -20.0
+    },
+    "eq": {
+     "carveFreq": 1500.0,
+     "carveGain": 0.0,
+     "carveQ": 1.2000000476837158,
+     "harshFreq": 4200.0,
+     "harshGain": -2.0,
+     "harshQ": 2.5,
+     "hpf": 100.0,
+     "hpfSlope": 12,
+     "lpf": 16000.0,
+     "mudFreq": 350.0,
+     "mudGain": -1.0,
+     "mudQ": 1.0,
+     "on": true,
+     "preset": "Role Default"
+    },
+    "fx": {
+     "chorus": 0.0,
+     "delay": 0.0,
+     "echo": 0.0,
+     "reverb": 0.0,
+     "unison": 0.0
+    },
+    "trimDb": -8.0
+   },
+   "mute": false,
+   "name": "Melody",
+   "notes": [
+    [
+     79,
+     0.0,
+     1.47,
+     103
+    ],
+    [
+     83,
+     1.5,
+     0.49,
+     88
+    ],
+    [
+     79,
+     2.0,
+     1.96,
+     104
+    ],
+    [
+     79,
+     4.0,
+     1.47,
+     105
+    ],
+    [
+     83,
+     5.5,
+     0.49,
+     89
+    ],
+    [
+     79,
+     6.0,
+     1.96,
+     102
+    ],
+    [
+     84,
+     8.0,
+     1.47,
+     109
+    ],
+    [
+     88,
+     9.5,
+     0.49,
+     91
+    ],
+    [
+     84,
+     10.0,
+     1.96,
+     107
+    ],
+    [
+     84,
+     12.0,
+     1.47,
+     102
+    ],
+    [
+     86,
+     13.5,
+     0.49,
+     80
+    ],
+    [
+     84,
+     14.0,
+     1.0,
+     103
+    ],
+    [
+     79,
+     16.0,
+     1.47,
+     103
+    ],
+    [
+     83,
+     17.5,
+     0.49,
+     89
+    ],
+    [
+     79,
+     18.0,
+     1.96,
+     100
+    ],
+    [
+     86,
+     20.0,
+     1.47,
+     101
+    ],
+    [
+     89,
+     21.5,
+     0.49,
+     86
+    ],
+    [
+     89,
+     22.0,
+     1.0,
+     105
+    ]
+   ],
+   "pan": 0.0,
+   "patch": {
+    "aA": 0.0020000000949949026,
+    "aD": 3.5,
+    "aR": 3.0,
+    "aS": 0.0,
+    "category": "Bell",
+    "cents2": 7.0,
+    "chorus": 0.20000000298023224,
+    "crushBits": 16.0,
+    "crushRate": 1.0,
+    "cutoff": 6000.0,
+    "delayBeats": 0.75,
+    "delayFeedback": 0.3499999940395355,
+    "delayMix": 0.0,
+    "drive": 0.0,
+    "fA": 0.30000001192092896,
+    "fD": 1.0,
+    "fR": 1.5,
+    "fS": 0.5,
+    "filterEnv": 0.0,
+    "filterType": 1,
+    "fmIndex": 0.0,
+    "fmRatio": 2.0,
+    "gain": 0.699999988079071,
+    "glide": 0.0,
+    "hiss": 0.0,
+    "keytrack": 0.5,
+    "lfoAmp": 0.0,
+    "lfoCutoff": 0.0,
+    "lfoPitch": 0.0,
+    "lfoRate": 0.25,
+    "mix2": 0.25,
+    "name": "Ritual Bells",
+    "noise": 0.0,
+    "pitchDecay": 0.07999999821186066,
+    "pitchEnv": 0.0,
+    "pulseWidth": 0.5,
+    "pwm": 0.0,
+    "resonance": 0.15000000596046448,
+    "reverbDamp": 0.44999998807907104,
+    "reverbMix": 0.550000011920929,
+    "reverbSize": 0.949999988079071,
+    "semi2": -12.0,
+    "spread": 12.0,
+    "unison": 1,
+    "vowel": 0,
+    "wave1": 6,
+    "wave2": 0,
+    "width": 1.0,
+    "wow": 0.15000000596046448
+   },
+   "pluginDesc": "",
+   "pluginState": "",
+   "preset": "Forsaken Canticle",
+   "range": 1.0,
+   "rhythm": "",
+   "role": "Melody",
+   "seed": 3433494756,
+   "selected": true,
+   "solo": false,
+   "strum": 0.0,
+   "volume": 1.0
+  },
+  {
+   "colour": 4294941030,
+   "density": 0.5,
+   "locked": false,
+   "mix": {
+    "comp": {
+     "attackMs": 20.0,
+     "makeup": 0.0,
+     "on": true,
+     "ratio": 4.0,
+     "releaseMs": 80.0,
+     "threshold": -20.0
+    },
+    "eq": {
+     "carveFreq": 900.0,
+     "carveGain": -1.5,
+     "carveQ": 1.2000000476837158,
+     "harshFreq": 3000.0,
+     "harshGain": 0.0,
+     "harshQ": 2.5,
+     "hpf": 35.0,
+     "hpfSlope": 24,
+     "lpf": 8000.0,
+     "mudFreq": 250.0,
+     "mudGain": -1.5,
+     "mudQ": 1.0,
+     "on": true,
+     "preset": "Role Default"
+    },
+    "fx": {
+     "chorus": 0.0,
+     "delay": 0.0,
+     "echo": 0.0,
+     "reverb": 0.0,
+     "unison": 0.0
+    },
+    "trimDb": -10.0
+   },
+   "mute": false,
+   "name": "Bass",
+   "notes": [
+    [
+     40,
+     0.0,
+     0.98,
+     104
+    ],
+    [
+     41,
+     1.0,
+     0.98,
+     89
+    ],
+    [
+     43,
+     2.0,
+     1.96,
+     106
+    ],
+    [
+     40,
+     4.0,
+     0.98,
+     99
+    ],
+    [
+     41,
+     5.0,
+     0.98,
+     88
+    ],
+    [
+     43,
+     6.0,
+     1.96,
+     109
+    ],
+    [
+     45,
+     8.0,
+     0.98,
+     105
+    ],
+    [
+     47,
+     9.0,
+     0.98,
+     91
+    ],
+    [
+     48,
+     10.0,
+     1.96,
+     104
+    ],
+    [
+     45,
+     12.0,
+     0.98,
+     102
+    ],
+    [
+     47,
+     13.0,
+     0.98,
+     84
+    ],
+    [
+     48,
+     14.0,
+     1.96,
+     98
+    ],
+    [
+     40,
+     16.0,
+     0.98,
+     103
+    ],
+    [
+     41,
+     17.0,
+     0.98,
+     87
+    ],
+    [
+     43,
+     18.0,
+     1.96,
+     110
+    ],
+    [
+     47,
+     20.0,
+     0.98,
+     98
+    ],
+    [
+     48,
+     21.0,
+     0.98,
+     84
+    ],
+    [
+     50,
+     22.0,
+     1.96,
+     108
+    ]
+   ],
+   "pan": 0.0,
+   "patch": {
+    "aA": 0.019999999552965164,
+    "aD": 1.0,
+    "aR": 0.5,
+    "aS": 0.800000011920929,
+    "category": "Bass",
+    "cents2": 7.0,
+    "chorus": 0.0,
+    "crushBits": 16.0,
+    "crushRate": 1.0,
+    "cutoff": 380.0,
+    "delayBeats": 0.75,
+    "delayFeedback": 0.3499999940395355,
+    "delayMix": 0.0,
+    "drive": 0.0,
+    "fA": 0.009999999776482582,
+    "fD": 0.5,
+    "fR": 1.5,
+    "fS": 0.30000001192092896,
+    "filterEnv": 1.2000000476837158,
+    "filterType": 1,
+    "fmIndex": 0.0,
+    "fmRatio": 2.0,
+    "gain": 0.699999988079071,
+    "glide": 0.0,
+    "hiss": 0.0,
+    "keytrack": 0.20000000298023224,
+    "lfoAmp": 0.0,
+    "lfoCutoff": 0.0,
+    "lfoPitch": 0.0,
+    "lfoRate": 0.25,
+    "mix2": 0.6000000238418579,
+    "name": "Catacomb Bass",
+    "noise": 0.0,
+    "pitchDecay": 0.07999999821186066,
+    "pitchEnv": 0.0,
+    "pulseWidth": 0.5,
+    "pwm": 0.0,
+    "resonance": 0.25,
+    "reverbDamp": 0.44999998807907104,
+    "reverbMix": 0.15000000596046448,
+    "reverbSize": 0.8799999952316284,
+    "semi2": -12.0,
+    "spread": 12.0,
+    "unison": 1,
+    "vowel": 0,
+    "wave1": 2,
+    "wave2": 0,
+    "width": 1.0,
+    "wow": 0.15000000596046448
+   },
+   "pluginDesc": "",
+   "pluginState": "",
+   "preset": "Heavy Ascent",
+   "range": 1.0,
+   "rhythm": "",
+   "role": "Bass",
+   "seed": 3403236230,
+   "selected": true,
+   "solo": false,
+   "strum": 0.0,
+   "volume": 1.0
+  },
+  {
+   "colour": 4291409663,
+   "density": 0.5,
+   "locked": false,
+   "mix": {
+    "comp": {
+     "attackMs": 30.0,
+     "makeup": 0.0,
+     "on": true,
+     "ratio": 3.0,
+     "releaseMs": 100.0,
+     "threshold": -22.0
+    },
+    "eq": {
+     "carveFreq": 1500.0,
+     "carveGain": -1.5,
+     "carveQ": 1.2000000476837158,
+     "harshFreq": 3500.0,
+     "harshGain": -2.0,
+     "harshQ": 2.5,
+     "hpf": 40.0,
+     "hpfSlope": 24,
+     "lpf": 10000.0,
+     "mudFreq": 300.0,
+     "mudGain": -2.0,
+     "mudQ": 1.0,
+     "on": true,
+     "preset": "Role Default"
+    },
+    "fx": {
+     "chorus": 0.0,
+     "delay": 0.0,
+     "echo": 0.0,
+     "reverb": 0.0,
+     "unison": 0.0
+    },
+    "trimDb": -12.0
+   },
+   "mute": false,
+   "name": "Drone",
+   "notes": [
+    [
+     28,
+     0.0,
+     7.84,
+     93
+    ],
+    [
+     47,
+     0.0,
+     7.84,
+     88
+    ],
+    [
+     52,
+     0.0,
+     7.84,
+     89
+    ],
+    [
+     33,
+     8.0,
+     7.84,
+     90
+    ],
+    [
+     52,
+     8.0,
+     7.84,
+     94
+    ],
+    [
+     57,
+     8.0,
+     7.84,
+     89
+    ],
+    [
+     28,
+     16.0,
+     3.92,
+     88
+    ],
+    [
+     47,
+     16.0,
+     3.92,
+     94
+    ],
+    [
+     52,
+     16.0,
+     3.92,
+     88
+    ],
+    [
+     35,
+     20.0,
+     3.92,
+     89
+    ],
+    [
+     53,
+     20.0,
+     3.92,
+     91
+    ],
+    [
+     59,
+     20.0,
+     3.92,
+     86
+    ]
+   ],
+   "pan": 0.0,
+   "patch": {
+    "aA": 4.0,
+    "aD": 1.0,
+    "aR": 5.0,
+    "aS": 0.800000011920929,
+    "category": "Drone",
+    "cents2": 7.0,
+    "chorus": 0.20000000298023224,
+    "crushBits": 16.0,
+    "crushRate": 1.0,
+    "cutoff": 500.0,
+    "delayBeats": 0.75,
+    "delayFeedback": 0.3499999940395355,
+    "delayMix": 0.0,
+    "drive": 0.0,
+    "fA": 0.30000001192092896,
+    "fD": 1.0,
+    "fR": 1.5,
+    "fS": 0.5,
+    "filterEnv": 0.0,
+    "filterType": 1,
+    "fmIndex": 0.0,
+    "fmRatio": 2.0,
+    "gain": 0.699999988079071,
+    "glide": 0.0,
+    "hiss": 0.30000001192092896,
+    "keytrack": 0.5,
+    "lfoAmp": 0.0,
+    "lfoCutoff": 1.2000000476837158,
+    "lfoPitch": 0.0,
+    "lfoRate": 0.05000000074505806,
+    "mix2": 0.30000001192092896,
+    "name": "Abyss Drone",
+    "noise": 0.0,
+    "pitchDecay": 0.07999999821186066,
+    "pitchEnv": 0.0,
+    "pulseWidth": 0.5,
+    "pwm": 0.0,
+    "resonance": 0.15000000596046448,
+    "reverbDamp": 0.44999998807907104,
+    "reverbMix": 0.699999988079071,
+    "reverbSize": 0.9700000286102295,
+    "semi2": 7.0,
+    "spread": 12.0,
+    "unison": 1,
+    "vowel": 0,
+    "wave1": 1,
+    "wave2": 2,
+    "width": 1.0,
+    "wow": 0.15000000596046448
+   },
+   "pluginDesc": "",
+   "pluginState": "",
+   "preset": "Wide Drone (Follows Chords)",
+   "range": 1.0,
+   "rhythm": "",
+   "role": "Drone",
+   "seed": 890431972,
+   "selected": true,
+   "solo": false,
+   "strum": 0.0,
+   "volume": 1.0
+  },
+  {
+   "colour": 4286568130,
+   "density": 0.5,
+   "locked": false,
+   "mix": {
+    "comp": {
+     "attackMs": 15.0,
+     "makeup": 0.0,
+     "on": true,
+     "ratio": 3.0,
+     "releaseMs": 80.0,
+     "threshold": -20.0
+    },
+    "eq": {
+     "carveFreq": 1500.0,
+     "carveGain": -1.5,
+     "carveQ": 1.2000000476837158,
+     "harshFreq": 2800.0,
+     "harshGain": -2.5,
+     "harshQ": 2.5,
+     "hpf": 110.0,
+     "hpfSlope": 12,
+     "lpf": 13000.0,
+     "mudFreq": 300.0,
+     "mudGain": -1.5,
+     "mudQ": 1.0,
+     "on": true,
+     "preset": "Role Default"
+    },
+    "fx": {
+     "chorus": 0.0,
+     "delay": 0.0,
+     "echo": 0.0,
+     "reverb": 0.0,
+     "unison": 0.0
+    },
+    "trimDb": -10.0
+   },
+   "mute": false,
+   "name": "Counter Melody",
+   "notes": [
+    [
+     71,
+     1.0,
+     0.98,
+     83
+    ],
+    [
+     71,
+     2.0,
+     0.98,
+     105
+    ],
+    [
+     71,
+     3.0,
+     0.98,
+     89
+    ],
+    [
+     71,
+     4.0,
+     3.92,
+     98
+    ],
+    [
+     76,
+     9.0,
+     0.98,
+     89
+    ],
+    [
+     76,
+     10.0,
+     0.98,
+     99
+    ],
+    [
+     74,
+     11.0,
+     0.98,
+     86
+    ],
+    [
+     76,
+     12.0,
+     3.0,
+     104
+    ],
+    [
+     71,
+     17.0,
+     0.98,
+     84
+    ],
+    [
+     71,
+     18.0,
+     0.98,
+     106
+    ],
+    [
+     77,
+     20.0,
+     3.0,
+     106
+    ]
+   ],
+   "pan": 0.0,
+   "patch": {
+    "aA": 0.800000011920929,
+    "aD": 1.0,
+    "aR": 2.200000047683716,
+    "aS": 0.800000011920929,
+    "category": "Choir",
+    "cents2": 7.0,
+    "chorus": 0.15000000596046448,
+    "crushBits": 16.0,
+    "crushRate": 1.0,
+    "cutoff": 1800.0,
+    "delayBeats": 0.75,
+    "delayFeedback": 0.3499999940395355,
+    "delayMix": 0.0,
+    "drive": 0.0,
+    "fA": 0.30000001192092896,
+    "fD": 1.0,
+    "fR": 1.5,
+    "fS": 0.5,
+    "filterEnv": 0.0,
+    "filterType": 1,
+    "fmIndex": 0.0,
+    "fmRatio": 2.0,
+    "gain": 0.699999988079071,
+    "glide": 0.0,
+    "hiss": 0.0,
+    "keytrack": 0.5,
+    "lfoAmp": 0.0,
+    "lfoCutoff": 0.0,
+    "lfoPitch": 0.0,
+    "lfoRate": 0.25,
+    "mix2": 0.4000000059604645,
+    "name": "Monk Chant",
+    "noise": 0.0,
+    "pitchDecay": 0.07999999821186066,
+    "pitchEnv": 0.0,
+    "pulseWidth": 0.5,
+    "pwm": 0.0,
+    "resonance": 0.15000000596046448,
+    "reverbDamp": 0.44999998807907104,
+    "reverbMix": 0.44999998807907104,
+    "reverbSize": 0.8799999952316284,
+    "semi2": -12.0,
+    "spread": 12.0,
+    "unison": 1,
+    "vowel": 1,
+    "wave1": 4,
+    "wave2": 4,
+    "width": 1.0,
+    "wow": 0.15000000596046448
+   },
+   "pluginDesc": "",
+   "pluginState": "",
+   "preset": "Smoke Wake",
+   "range": 1.0,
+   "rhythm": "",
+   "role": "Counter Melody",
+   "seed": 2097937823,
+   "selected": true,
+   "solo": false,
+   "strum": 0.0,
+   "volume": 1.0
+  }
+ ],
+ "tsDen": 4,
+ "tsNum": 4,
+ "version": 1
+}

@@ -1,0 +1,108 @@
+name: Build Dungeon Rogue
+
+on:
+  push:
+    branches: [ "**" ]
+    tags: [ "v*" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows x64 (VST3 + Standalone)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Unit tests (music engine)
+        run: build\Release\dr_tests.exe
+
+      - name: Host tests (real AudioProcessor)
+        run: build\Release\dr_plugin_tests.exe
+
+      - name: Validate VST3 with pluginval (strictness 5)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $log = & .\pluginval\pluginval.exe --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 600000 --output-dir pluginval-logs "build\DungeonRogue_artefacts\Release\VST3\Dungeon Rogue.vst3" 2>&1 | Tee-Object -Variable pvout
+          $code = $LASTEXITCODE
+          $text = ($pvout | Out-String)
+          Write-Host "pluginval process exit code: $code"
+          # Judge by pluginval's own verdict: it prints SUCCESS only when every test passed.
+          if (($text -match "(?m)^SUCCESS") -and -not ($text -match "FAILED|!!! Test")) { Write-Host "pluginval verdict: SUCCESS"; exit 0 }
+          Write-Host "pluginval verdict: FAILED"; exit 1
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "DungeonRogue-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item -Recurse "build\DungeonRogue_artefacts\Release\VST3\Dungeon Rogue.vst3" "$out\"
+          Copy-Item "build\DungeonRogue_artefacts\Release\Standalone\Dungeon Rogue.exe" "$out\"
+          Copy-Item "build\Release\dr_cli.exe" "$out\"
+          Copy-Item README.md, THIRD_PARTY_NOTICES.md "$out\"
+          Copy-Item -Recurse examples "$out\examples"
+          Compress-Archive -Path "$out\*" -DestinationPath "$out.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DungeonRogue-Windows-x64
+          path: DungeonRogue-Windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pluginval-logs
+          path: pluginval-logs
+          if-no-files-found: ignore
+
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release create "${GITHUB_REF_NAME}" DungeonRogue-Windows-x64.zip examples/audio/*.mp3 \
+            --title "Dungeon Rogue ${GITHUB_REF_NAME}" --notes-file .github/release_notes.md
+
+      - name: Publish rolling "latest-build" download
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release delete latest-build --yes --cleanup-tag || true
+          gh release create latest-build DungeonRogue-Windows-x64.zip examples/audio/*.mp3 \
+            --prerelease --target "${GITHUB_SHA}" \
+            --title "Dungeon Rogue - latest build (${GITHUB_REF_NAME} @ ${GITHUB_SHA::7})" \
+            --notes-file .github/release_notes.md
+
+  linux:
+    name: Linux (core tests + example renders)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (engine only)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDR_BUILD_PLUGIN=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Unit tests
+        run: ./build/dr_tests
+      - name: Render audio examples
+        run: |
+          cp -r examples examples_ci
+          examples_ci/render_examples.sh "$PWD/build/dr_cli"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-examples
+          path: examples_ci/audio
