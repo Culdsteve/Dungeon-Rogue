@@ -72,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          gh release create "${GITHUB_REF_NAME}" DungeonRogue-Windows-x64.zip examples/audio/*.mp3 \
+          gh release create "${GITHUB_REF_NAME}" DungeonRogue-Windows-x64.zip \
             --title "Dungeon Rogue ${GITHUB_REF_NAME}" --notes-file .github/release_notes.md
 
       - name: Publish rolling "latest-build" download
@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           gh release delete latest-build --yes --cleanup-tag || true
-          gh release create latest-build DungeonRogue-Windows-x64.zip examples/audio/*.mp3 \
+          gh release create latest-build DungeonRogue-Windows-x64.zip \
             --prerelease --target "${GITHUB_SHA}" \
             --title "Dungeon Rogue - latest build (${GITHUB_REF_NAME} @ ${GITHUB_SHA::7})" \
             --notes-file .github/release_notes.md

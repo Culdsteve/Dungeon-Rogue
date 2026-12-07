@@ -31,31 +31,30 @@ The zip contains:
 - `Dungeon Rogue.vst3`: copy this folder to `C:\Program Files\Common Files\VST3\`, then rescan plugins in your DAW.
 - `Dungeon Rogue.exe`: the standalone app (no DAW needed).
 - `dr_cli.exe`: a command-line loop renderer.
-- `examples/`: example loops, MIDI files and MP3s.
+- `examples/`: example loops and MIDI files.
 
 Each build is compiled, unit-tested and validated with [pluginval](https://github.com/Tracktion/pluginval) (strictness 5) on GitHub Actions before it's published.
 
-## 🎧 Audio examples
+## 🎼 Examples
 
-All of these examples were rendered through the new mixer chain, and they peak between −3 and −8 dBFS. Every example below was rendered entirely with Dungeon Rogue's built-in synth from rolled presets, without any external plugins. Each one comes with its `.mid` file in `examples/midi/` and its `.drloop` file in `examples/loops/`. You can open the `.drloop` files in the app.
+Every example below was composed by Dungeon Rogue from rolled presets. Each one comes with its `.mid` file in `examples/midi/` and its `.drloop` file in `examples/loops/`. You can open the `.drloop` files in the app and play them through the built-in synth. (The rendered MP3s were removed from the repository to save space; `examples/render_examples.sh` re-renders them.)
 
 | Example | Key / mode | Tempo | Sounds |
 |---|---|---|---|
-| [crypt_procession.mp3](examples/audio/crypt_procession.mp3) | E Phrygian | 60 | Crypt Choir, Ritual Bells, Catacomb Bass, Abyss Drone, Monk Chant |
-| [enchanted_forest.mp3](examples/audio/enchanted_forest.mp3) | A Dorian | 72 | Forest Harp arps, Ancient Flute, Velvet Shroud |
-| [winter_keep.mp3](examples/audio/winter_keep.mp3) | D natural minor | 55 | Frozen Pad, Moonlit Celesta, Ember Drone, Winter Strings |
-| [wizards_tower.mp3](examples/audio/wizards_tower.mp3) | C harmonic minor | 80 | Dark Harpsichord, Wizard Organ, Rune Arp |
-| [throne_room.mp3](examples/audio/throne_room.mp3) | G natural minor | 66 | Castle Strings, Horn of the Keep, Timpani Doom |
-| [celestial_ruins.mp3](examples/audio/celestial_ruins.mp3) | F Lydian | 50 | Celestial Shimmer, Moonlit Celesta, Fairy Ring Arp |
-| [cheerful_village.mp3](examples/audio/cheerful_village.mp3) | G major | 112 | Village Lute, Pan Flute, Round Bass, Glockenspiel, Hand Drum |
-| [mysterious_grotto.mp3](examples/audio/mysterious_grotto.mp3) | E Phrygian dominant | 70 | Grotto Mist, Crystal Drip, Riddle Harp, Oracle Glass |
-| [nostalgic_hearth.mp3](examples/audio/nostalgic_hearth.mp3) | D major | 78 | Tape Keys, Faded Flute, Memory Pad, Round Bass |
-| [epic_quest.mp3](examples/audio/epic_quest.mp3) | D natural minor | 96 | Epic Strings, Heroic Horn, Thunder Timpani, Brass Section |
-| [dreamy_clouds.mp3](examples/audio/dreamy_clouds.mp3) | C Lydian | 62 | Dream Pad, Kalimba, Cloud Bells, Silk Pad |
-| [epic_song_sections.mp3](examples/audio/epic_song_sections.mp3) | D natural minor | 92 | A full **song** in sections: Intro, Verse, Chorus, Bridge, Chorus, Ending |
-| [crypt_pattern_full.mp3](examples/audio/crypt_pattern_full.mp3) | D natural minor | 64 | A **pattern** built from 3 crypt loops by the pattern dice |
+| [crypt_procession](examples/midi/crypt_procession.mid) | E Phrygian | 60 | Crypt Choir, Ritual Bells, Catacomb Bass, Abyss Drone, Monk Chant |
+| [enchanted_forest](examples/midi/enchanted_forest.mid) | A Dorian | 72 | Forest Harp arps, Ancient Flute, Velvet Shroud |
+| [winter_keep](examples/midi/winter_keep.mid) | D natural minor | 55 | Frozen Pad, Moonlit Celesta, Ember Drone, Winter Strings |
+| [wizards_tower](examples/midi/wizards_tower.mid) | C harmonic minor | 80 | Dark Harpsichord, Wizard Organ, Rune Arp |
+| [throne_room](examples/midi/throne_room.mid) | G natural minor | 66 | Castle Strings, Horn of the Keep, Timpani Doom |
+| [celestial_ruins](examples/midi/celestial_ruins.mid) | F Lydian | 50 | Celestial Shimmer, Moonlit Celesta, Fairy Ring Arp |
+| [cheerful_village](examples/midi/cheerful_village.mid) | G major | 112 | Village Lute, Pan Flute, Round Bass, Glockenspiel, Hand Drum |
+| [mysterious_grotto](examples/midi/mysterious_grotto.mid) | E Phrygian dominant | 70 | Grotto Mist, Crystal Drip, Riddle Harp, Oracle Glass |
+| [nostalgic_hearth](examples/midi/nostalgic_hearth.mid) | D major | 78 | Tape Keys, Faded Flute, Memory Pad, Round Bass |
+| [epic_quest](examples/midi/epic_quest.mid) | D natural minor | 96 | Epic Strings, Heroic Horn, Thunder Timpani, Brass Section |
+| [dreamy_clouds](examples/midi/dreamy_clouds.mid) | C Lydian | 62 | Dream Pad, Kalimba, Cloud Bells, Silk Pad |
+| [epic_song_sections](examples/midi/epic_song_sections.mid) | D natural minor | 92 | A full **song** in sections: Intro, Verse, Chorus, Bridge, Chorus, Ending |
+| [crypt_pattern_full](examples/midi/crypt_pattern_full.mid) | D natural minor | 64 | A **pattern** built from 3 crypt loops by the pattern dice |
 
-The MP3s are also attached to every [release](https://github.com/Culdsteve/Dungeon-Rogue/releases).
 
 ## Screenshots
 
