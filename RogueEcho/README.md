@@ -14,7 +14,7 @@ A loop is about **30 seconds** (6 phrases at 92 bpm).
 Sounds: 24 soft relaxing pads and 20 distant, mysterious piano and keyboard sounds, plus Arpventcha's sounds.
 Export: MIDI, MP3 and WAV.
 
-The style sets the shape of the 4 notes: Rising, Falling, Arch, Valley, Stepwise, Leaping, Zigzag or Wander.
+Styles: Neutral Ambient (the file's phrase shapes in order), Steady, Varied and Sparse.
 
 ## Downloads
 
