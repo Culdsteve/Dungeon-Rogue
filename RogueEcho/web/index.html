@@ -424,13 +424,25 @@ const fileName = (ext = "mid") => `${KEYS[S.key]} ${SCALES[S.scale][0]} ${S.bpm}
 
 let dl = null;
 window.claude?.use?.("downloads").then(d => { dl = d; }).catch(() => {});
+/* The page may not offer .mid files directly, so the MIDI goes inside a .zip (stored, no compression). */
+function crc32(b){ let c, crc = -1; for (let i = 0; i < b.length; i++){ c = (crc ^ b[i]) & 255; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ -1) >>> 0; }
+function zipOne(name, data){
+  const nm = new TextEncoder().encode(name), crc = crc32(data), n = data.length;
+  const u16 = v => [v & 255, v >> 8 & 255], u32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24 & 255];
+  const d = new Date(), dt = u16((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = u16(((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  const local = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...dt, ...dd, ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)];
+  const central = [...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...dt, ...dd, ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(0)];
+  const cdOff = local.length + nm.length + n, cdLen = central.length + nm.length;
+  const end = [...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(1), ...u16(1), ...u32(cdLen), ...u32(cdOff), ...u16(0)];
+  return new Blob([new Uint8Array(local), nm, data, new Uint8Array(central), nm, new Uint8Array(end)], { type: "application/zip" });
+}
 async function saveMidi(){
   stop();
   if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save MIDI."; return; }
+  const mid = fileName("mid"), zip = fileName("zip");
   try {
-    const data = midiBytes();
-    await dl.save({ filename: fileName(), data: new Blob([data], { type: "audio/midi" }) });
-    $("msg").textContent = "Saved: " + fileName();
+    await dl.save({ filename: zip, data: zipOne(mid, midiBytes()) });
+    $("msg").textContent = "Saved " + zip + ". Open the zip to get the .mid file.";
   } catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
 }
 async function saveMp3(){
