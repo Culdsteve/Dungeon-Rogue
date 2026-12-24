@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#170f0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rogue Echo">
 <title>Rogue Echo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="claude:search" content="Rogue Echo is an ambient echo-motif MIDI generator that runs in the browser. Roll the dice to make a loop of about 30 seconds of 2-bar phrases where a low note and the fifth echo under soft held upper notes, modelled on a neutral ambient MIDI. Play it with dozens of soft pads and distant piano sounds, see it on a torch-lit piano roll, and save it as MIDI, MP3 or both together. A mobile-friendly arpeggiator and melody generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -83,6 +91,7 @@ a{color:var(--ember2)}
     <div><div class="row"><label for="vary">Variation</label><span class="val" id="varyV"></span></div><input id="vary" type="range" min="0" max="1" step="0.05" value="0.6"></div>
     <div><label for="sig">Time signature</label><select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option></select></div>
     <div><label for="bpm">Tempo (bpm)</label><div class="bpm"><button id="bpmDn" aria-label="Slower">−</button><input id="bpm" type="number" min="40" max="200" value="80" inputmode="numeric"><button id="bpmUp" aria-label="Faster">+</button></div></div>
+    <div><label for="engine">Synth type</label><select id="engine"></select></div>
     <div><label for="inst">Sound</label><select id="inst"></select></div>
     <div><label>Try a sound</label><div class="toggle"><button id="rndPad">Random pad</button><button id="rndKey">Random keys</button></div></div>
     <div><div class="row"><label for="dens">Held notes</label><span class="val" id="densV"></span></div><input id="dens" type="range" min="0" max="1" step="0.05" value="0.6"></div>
@@ -99,7 +108,7 @@ a{color:var(--ember2)}
 <p class="note">The low note of the chord repeats quickly, then holds. The 5th of the key takes over, echoing quickly at first and then more slowly. Soft upper notes (the octave and the 9th) ring above. The phrase then fades into a short pause before the next chord. "Evolving" changes the phrase shape every time, "Neutral Ambient" follows the file's own order, "Steady" repeats its clearest phrase, and "Sparse" leaves out the soft sprinkles. Variation adds inversions, other chord tones for the echoing note, faster or slower echoes, and little melodies in the upper notes. Every roll can invent new chords too. Loops are about 30 seconds.</p>
 
 <h2>Full apps</h2>
-<p class="note">The Windows VST3, Android app and Mac Mobile plugin (for StudioPort) are on the <a href="https://github.com/Culdsteve/Dungeon-Rogue/releases">Rogue Echo releases page</a>.</p>
+<p class="note">Add this page to your Home Screen (Share, then Add to Home Screen) to use it like an app, even offline. The Windows VST3, Android app and Mac Mobile plugin (for StudioPort) are on the <a href="https://github.com/Culdsteve/Dungeon-Rogue/releases">Rogue Echo releases page</a>.</p>
 </main>
 
 <script>
@@ -118,6 +127,9 @@ const PROGS = ["iii IV I ii iii I","I V vi IV I V","vi IV I V vi I","I iii IV ii
   "i VI III VII i VII","i iv VI III i VII","i VII VI VII i iv","i VI VII i","i iv v i","i III VII VI","VI VII i i","i v VI III iv i iv v","i VII VI v"];
 const MAJOR_PROGS = 19;   // the first 19 suit major-type scales, the rest minor-type
 const STYLES = ["Evolving","Neutral Ambient","Steady","Sparse"];
+// Every sound preset plays on each synth type: the preset's waves, brightness, envelope, unison, vibrato and distance
+// are translated to the engine, so "Moonlight Keys" is Moonlight Keys on all four.
+const ENGINES = ["Classic (subtractive)","Additive","FM","Granular"];
 /* Phrase templates taken from NeutralAmbient8 (6 phrases of ~5 s), quantized to triplet 8ths (24 per 2-bar phrase)
    and cleaned of transcription glitches. [slot, length in slots, role, velocity]
    Roles: L = the low note of the chord (fast echoes, then held), P = the 5th of the key (the echoing pivot),
@@ -197,11 +209,11 @@ const W2 = ["Vault","Keep","Throne","Stair","Catacomb","Halls","Gate","Well","Al
 const W3 = ["Elegy","Dirge","Lament","Chant","Echo","Requiem","Procession","Omen","Ballad","Vigil","Hymn","Refrain"];
 
 const fill = (id, arr) => $(id).innerHTML = arr.map((v,i) => `<option value="${i}">${v}</option>`).join("");
-fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("style", STYLES);
+fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("style", STYLES); fill("engine", ENGINES);
 $("inst").innerHTML = [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
   SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
 
-let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
+let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
 let clip = null;
 
 function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -332,7 +344,7 @@ function rebuild(keepName){
 }
 
 function syncUI(){
-  for (const k of ["key","scale","style","inst"]) $(k).value = S[k];
+  for (const k of ["key","scale","style","inst","engine"]) $(k).value = S[k];
   fillProgs(); $("vary").value = S.vary; $("varyV").textContent = Math.round(S.vary * 100) + "%";
   $("sig").value = S.sig; $("bpm").value = S.bpm; $("dens").value = S.dens; $("range").value = S.range;
   $("fxOn").setAttribute("aria-pressed", S.fx); $("fxOff").setAttribute("aria-pressed", !S.fx);
@@ -396,15 +408,77 @@ function makeBus(ctx){
 }
 function initAudio(){ if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); bus = makeBus(ac); }
 function setDelayTime(){ if (ac) bus.dl.delayTime.setTargetAtTime(Math.min(1.9, 60 / S.bpm * 0.75), ac.currentTime, 0.05); }
+/* ---------- the four synth types ---------- */
+// Harmonic amplitudes of the classic waves (partial k = 1, 2, 3, ...).
+const waveAmp = (type, k) => type === "sine" ? (k === 1 ? 1 : 0) : type === "triangle" ? (k % 2 ? 1 / (k * k) : 0)
+                           : type === "square" ? (k % 2 ? 1 / k : 0) : 1 / k;
+// A preset's sound as a list of partials [frequency multiple of the note, amplitude], darkened by its filter cutoff.
+function partialsOf(P, f, cut){
+  const parts = [];
+  for (const [type, ratio, gain] of P.o) for (let k = 1; k <= 32; k++){
+    const a = waveAmp(type, k); if (!a) continue;
+    const m = ratio * k, hz = f * m; if (hz > 14000) break;
+    const amp = gain * a / Math.sqrt(1 + (hz / cut) ** 4);
+    if (amp > 0.002) parts.push([m, amp]);
+  }
+  return parts;
+}
+function waveFrom(ctx, list){            // list of [harmonic number, amplitude] -> PeriodicWave
+  const n = Math.max(2, ...list.map(x => x[0])) + 1, re = new Float32Array(n), im = new Float32Array(n);
+  for (const [h, a] of list) im[h] += a;
+  return ctx.createPeriodicWave(re, im);
+}
+const GRAIN_BASE = 261.63;   // granular source buffers are made at middle C
+const grainCache = new WeakMap();
+function grainSource(ctx, P){            // ~1.6 s of the preset's tone that slowly shimmers: the grains' material
+  let m = grainCache.get(ctx); if (!m){ m = new Map(); grainCache.set(ctx, m); }
+  if (m.has(P.n)) return m.get(P.n);
+  const sr = ctx.sampleRate, len = Math.floor(sr * 1.6), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  const parts = partialsOf(P, GRAIN_BASE, P.c * 1.3).slice(0, 40), r = rng(P.n.length * 7919 + P.n.charCodeAt(0));
+  for (const [mul, amp] of parts){
+    const w = 2 * Math.PI * GRAIN_BASE * mul / sr, ph = r() * 6.283, lfoW = 2 * Math.PI * (0.4 + r() * 2.2) / sr, lph = r() * 6.283;
+    for (let i = 0; i < len; i++) d[i] += amp * (0.65 + 0.35 * Math.sin(lfoW * i + lph)) * Math.sin(w * i + ph);
+  }
+  let lp = 0; for (let i = 0; i < len; i++){ lp = lp * 0.97 + (r() * 2 - 1) * 0.03; d[i] += lp * 0.25; }   // a breath of air
+  let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i]));
+  for (let i = 0; i < len; i++) d[i] /= pk || 1;
+  m.set(P.n, buf); return buf;
+}
+// One note's grain cloud, computed straight into a stereo buffer (far lighter than thousands of audio nodes).
+// Cached per note, length and one of three variations, so echoes of the same note still differ a little.
+const cloudCache = new WeakMap();
+let cloudTurn = 0;
+function grainCloud(ctx, P, midi, len, keys, U){
+  let m = cloudCache.get(ctx); if (!m){ m = new Map(); cloudCache.set(ctx, m); }
+  const variant = cloudTurn++ % 3, key = P.n + "|" + midi + "|" + Math.round(len * 8) + "|" + variant;
+  if (m.has(key)) return m.get(key);
+  const src = grainSource(ctx, P).getChannelData(0), sr = ctx.sampleRate, N = Math.ceil(len * sr) + 1;
+  const buf = ctx.createBuffer(2, N, sr), L = buf.getChannelData(0), R = buf.getChannelData(1);
+  const rate0 = 440 * 2 ** ((midi - 69) / 12) / GRAIN_BASE, gl = keys ? 0.09 : 0.17, gap = gl / 2.6;
+  const r = rng(((midi * 131 + Math.round(len * 100)) * 3 + variant) ^ 0x9e3779b9);
+  for (let gt = 0, k = 0; gt < len; gt += gap * (0.75 + r() * 0.5), k++){
+    const det = (r() * 2 - 1) * (keys ? 5 : 11) + (U > 1 ? ((k % U) / (U - 1) - 0.5) * 2 * P.dt : 0);
+    const rate = rate0 * 2 ** (det / 1200), gn = Math.floor(gl * (0.8 + r() * 0.4) * sr), i0 = Math.floor(gt * sr);
+    let pos = r() * Math.max(0, src.length - gn * rate - 2);
+    const pan = (r() * 2 - 1) * 0.45, gL = 0.42 * Math.sqrt(0.5 - pan / 2) * 1.41, gR = 0.42 * Math.sqrt(0.5 + pan / 2) * 1.41;
+    const top = Math.min(gn, N - i0);
+    for (let i = 0; i < top; i++, pos += rate){
+      const j = pos | 0, fr = pos - j, x = src[j] + (src[j + 1] - src[j]) * fr, w = 0.5 - 0.5 * Math.cos(6.2832 * i / gn);
+      L[i0 + i] += x * w * gL; R[i0 + i] += x * w * gR;
+    }
+  }
+  m.set(key, buf); return buf;
+}
+const ENGINE_LEVEL = [1, 0.76, 1.14, 3.4];   // evens out the loudness of the four synth types
 function voice(B, n, t, dur){
-  const ctx = B.ctx, P = SOUNDS[S.inst] || SOUNDS[0];
-  const f = 440 * 2 ** ((n.p - 69) / 12), v = (n.v / 127) * 0.22 * P.g;
+  const ctx = B.ctx, P = SOUNDS[S.inst] || SOUNDS[0], E = S.engine | 0;
+  const f = 440 * 2 ** ((n.p - 69) / 12), v = (n.v / 127) * 0.22 * P.g * ENGINE_LEVEL[E];
   const out = ctx.createGain(); out.connect(B.master); out.connect(B.echo);
   const rs = ctx.createGain(); rs.gain.value = P.rv; out.connect(rs); rs.connect(B.rev);
-  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = P.q || 0.7;
-  const kt = Math.min(2.2, (f / 262) ** 0.35), c0 = Math.min(16000, P.c * kt);
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = E === 0 ? (P.q || 0.7) : 0.7;
+  const kt = Math.min(2.2, (f / 262) ** 0.35), cutMul = E === 0 ? 1 : E === 2 ? 2.6 : 1.8, c0 = Math.min(16000, P.c * kt * cutMul);
   lp.frequency.setValueAtTime(c0, t);
-  if (P.ce) lp.frequency.exponentialRampToValueAtTime(Math.max(60, P.ce * kt), t + P.d);
+  if (P.ce) lp.frequency.exponentialRampToValueAtTime(Math.max(60, P.ce * kt * cutMul), t + P.d);
   lp.connect(out);
   const rel = P.r, end = t + dur + rel * 1.2 + 0.1, env = out.gain, att = Math.min(P.a, Math.max(0.003, dur * 0.9));
   env.setValueAtTime(0, t); env.linearRampToValueAtTime(v, t + att);
@@ -412,58 +486,76 @@ function voice(B, n, t, dur){
   env.cancelAndHoldAtTime ? env.cancelAndHoldAtTime(t + Math.max(dur, att)) : env.setValueAtTime(P.s > 0 ? v * P.s : v * 0.3, t + Math.max(dur, att));
   env.setTargetAtTime(0, t + Math.max(dur, att), rel / 4);
   const oscs = [];
-  let mod = null;
-  if (P.fm){ mod = ctx.createOscillator(); const mg = ctx.createGain(); mod.frequency.value = f * P.fm[0];
-    mg.gain.setValueAtTime(f * P.fm[1], t); mg.gain.setTargetAtTime(f * P.fm[1] * 0.05, t, P.fm[2] / 3); mod.connect(mg); mod.mg = mg; oscs.push(mod); }
   let vib = null;
   if (P.vib){ vib = ctx.createOscillator(); const vg = ctx.createGain(); vib.frequency.value = P.vib[0]; vg.gain.value = P.vib[1]; vib.connect(vg); vib.vg = vg; oscs.push(vib); }
+  let dest = lp;
   if (P.trem){ const tr = ctx.createOscillator(), tg = ctx.createGain(), am = ctx.createGain(); tr.frequency.value = P.trem[0]; tg.gain.value = P.trem[1] * 0.5;
-    am.gain.value = 1 - P.trem[1] * 0.5; tr.connect(tg); tg.connect(am.gain); am.connect(lp); oscs.push(tr); var dest = am; } else var dest = lp;
-  const U = P.u || 1;
-  for (const [type, ratio, gain] of P.o) for (let k = 0; k < U; k++){
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.value = f * ratio; o.detune.value = U > 1 ? (k / (U - 1) - 0.5) * 2 * P.dt : 0;
-    if (mod && ratio === 1) mod.mg.connect(o.frequency);
-    if (vib) vib.vg.connect(o.detune);
-    g.gain.value = gain / U; o.connect(g); g.connect(dest); oscs.push(o);
+    am.gain.value = 1 - P.trem[1] * 0.5; tr.connect(tg); tg.connect(am.gain); am.connect(lp); oscs.push(tr); dest = am; }
+  const U = P.u || 1, keys = P.s < 0.3;
+  const spread = k => U > 1 ? (k / (U - 1) - 0.5) * 2 * P.dt : 0;
+  const osc = (freq, det, wave) => { const o = ctx.createOscillator(); if (wave instanceof PeriodicWave) o.setPeriodicWave(wave); else o.type = wave;
+    o.frequency.value = freq; o.detune.value = det; if (vib) vib.vg.connect(o.detune); oscs.push(o); return o; };
+
+  if (E === 0){                          // Classic: the preset's oscillators through the filter (with its FM touch)
+    let mod = null;
+    if (P.fm){ mod = ctx.createOscillator(); const mg = ctx.createGain(); mod.frequency.value = f * P.fm[0];
+      mg.gain.setValueAtTime(f * P.fm[1], t); mg.gain.setTargetAtTime(f * P.fm[1] * 0.05, t, P.fm[2] / 3); mod.connect(mg); mod.mg = mg; oscs.push(mod); }
+    for (const [type, ratio, gain] of P.o) for (let k = 0; k < U; k++){
+      const o = osc(f * ratio, spread(k), type), g = ctx.createGain();
+      if (mod && ratio === 1) mod.mg.connect(o.frequency);
+      g.gain.value = gain / U; o.connect(g); g.connect(dest);
+    }
+  } else if (E === 1){                   // Additive: the same partials, summed as sines; the upper ones fade sooner
+    const parts = partialsOf(P, f, P.c * kt);
+    const body = [], air = [], loose = [];
+    for (const [m, a] of parts){
+      const h = Math.round(m);
+      if (Math.abs(m - h) > 0.004 || h < 1) loose.push([m, a]); else (h <= 2 ? body : air).push([h, a]);
+    }
+    const airG = ctx.createGain(); airG.connect(dest);
+    airG.gain.setValueAtTime(1, t); airG.gain.setTargetAtTime(keys ? 0.15 : 0.55, t + 0.01, keys ? P.d / 5 : 1.8);
+    if (!keys){ const sh = ctx.createOscillator(), sg = ctx.createGain(); sh.frequency.value = 0.23 + (n.p % 5) * 0.05; sg.gain.value = 0.25;
+      sh.connect(sg); sg.connect(airG.gain); oscs.push(sh); }   // pads: the upper partials breathe
+    const bw = body.length ? waveFrom(ctx, body) : null, aw = air.length ? waveFrom(ctx, air) : null;
+    for (let k = 0; k < U; k++){
+      if (bw){ const o = osc(f, spread(k), bw), g = ctx.createGain(); g.gain.value = 1 / U; o.connect(g); g.connect(dest); }
+      if (aw){ const o = osc(f, spread(k) * 1.4, aw), g = ctx.createGain(); g.gain.value = 1 / U; o.connect(g); g.connect(airG); }
+    }
+    loose.sort((x, y) => y[1] - x[1]);
+    for (const [m, a] of loose.slice(0, 6)){ const o = osc(f * m, 0, "sine"), g = ctx.createGain(); g.gain.value = a; o.connect(g); g.connect(dest); }
+  } else if (E === 2){                   // FM: a sine carrier and modulators set from the preset's waves and brightness
+    const main = P.o[0][0], ratio = P.fm ? P.fm[0] : main === "square" ? 2 : 1;
+    const bright = Math.max(0.25, Math.min(3.5, P.c / 900));
+    const idx = P.fm ? P.fm[1] * 1.5 : main === "sawtooth" ? 1.6 * bright : main === "square" ? 1.1 * bright : main === "triangle" ? 0.6 * bright : 0.35 * bright;
+    for (let k = 0; k < U; k++){
+      const car = osc(f, spread(k), "sine"), m1 = osc(f * ratio, spread(k), "sine"), mg = ctx.createGain();
+      if (keys){ mg.gain.setValueAtTime(f * idx, t); mg.gain.setTargetAtTime(f * idx * 0.12, t, (P.fm ? P.fm[2] : P.d) / 3); }
+      else { mg.gain.setValueAtTime(f * idx * 0.35, t); mg.gain.linearRampToValueAtTime(f * idx, t + Math.max(0.3, P.a));
+             const w = ctx.createOscillator(), wg = ctx.createGain(); w.frequency.value = 0.17 + k * 0.05; wg.gain.value = f * idx * 0.3;
+             w.connect(wg); wg.connect(mg.gain); oscs.push(w); }
+      m1.connect(mg); mg.connect(car.frequency);
+      // a second, quieter operator a little above for shimmer (pads) or bell (keys)
+      const m2 = osc(f * (keys ? 3.5 : 3.003), 0, "sine"), m2g = ctx.createGain();
+      m2g.gain.setValueAtTime(f * idx * (keys ? 0.5 : 0.18), t); if (keys) m2g.gain.setTargetAtTime(0, t, 0.25);
+      m2.connect(m2g); m2g.connect(car.frequency);
+      const g = ctx.createGain(); g.gain.value = 0.9 / U; car.connect(g); g.connect(dest);
+    }
+    // the preset's sub / fifth layers stay as quiet sines
+    for (const [, r2, g2] of P.o.slice(1)) if (r2 < 1 || Math.abs(r2 - 1.5) < 0.01){ const o = osc(f * r2, 0, "sine"), g = ctx.createGain(); g.gain.value = g2 * 0.7; o.connect(g); g.connect(dest); }
+  } else {                               // Granular: short overlapping grains of the preset's tone, scattered in time, pitch and space
+    const len = Math.min(end, t + dur + Math.min(rel, 3) + 0.1) - t;
+    const s0 = ctx.createBufferSource(); s0.buffer = grainCloud(ctx, P, n.p, len, keys, U);
+    if (vib) vib.vg.connect(s0.detune);
+    s0.connect(dest); s0.start(t); s0.stop(t + len + 0.05);
   }
   for (const o of oscs){ o.start(t); o.stop(end); }
 }
-function schedule(){
-  const spb = 60 / S.bpm, loopLen = clip.total * spb, ahead = ac.currentTime + 0.25;
-  while (true){
-    const n = clip.notes[nextIdx], t = startTime + loopN * loopLen + n.t * spb;
-    if (t > ahead) break;
-    if (t >= ac.currentTime - 0.02) voice(bus, n, t, n.d * spb);
-    if (++nextIdx >= clip.notes.length){ nextIdx = 0; loopN++; }
-  }
-}
-function frame(){
-  if (!playing) return;
-  const spb = 60 / S.bpm, loopLen = clip.total * spb;
-  playPos = (((ac.currentTime - startTime) % loopLen) + loopLen) % loopLen / spb;
-  draw(); raf = requestAnimationFrame(frame);
-}
-function play(){
-  initAudio(); ac.resume(); setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
-  if (playing) return;
-  playing = true; startTime = ac.currentTime + 0.08; nextIdx = 0; loopN = 0;
-  timer = setInterval(schedule, 50); schedule(); frame();
-  $("play").classList.add("on"); $("play").setAttribute("aria-pressed", "true");
-}
-function stop(){
-  const was = playing;
-  playing = false; clearInterval(timer); cancelAnimationFrame(raf); playPos = -1; draw();
-  if (ac && was){ ac.close(); ac = null; bus = null; }   // silences every ringing voice at once
-  $("play").classList.remove("on"); $("play").setAttribute("aria-pressed", "false");
-}
-function restartIfPlaying(){ if (playing){ stop(); setTimeout(play, 60); } }
-
 /* ---------- MP3: render one loop (plus its echo tail) offline, then encode ---------- */
 function loadLame(){
   if (window.lamejs) return Promise.resolve();
-  return new Promise((ok, no) => { const sc = document.createElement("script");
-    sc.src = "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("the MP3 encoder didn't load")); document.head.appendChild(sc); });
+  const load = src => new Promise((ok, no) => { const sc = document.createElement("script");
+    sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); no(new Error("the MP3 encoder didn't load")); }; document.head.appendChild(sc); });
+  return (location.protocol.startsWith("http") ? load("lame.min.js") : Promise.reject()).catch(() => load("https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"));
 }
 async function renderMp3(){
   const sr = 44100, spb = 60 / S.bpm, loopLen = clip.total * spb, tail = 5;
@@ -516,44 +608,49 @@ function zipFiles(files){                 // [{ name, data: Uint8Array }] -> a .
   return new Blob([...parts, ...central, end], { type: "application/zip" });
 }
 const zipOne = (name, data) => zipFiles([{ name, data }]);
+const homeScreenIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+let pendingShare = null;
+function download(name, blob){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+}
+// files: [{ name, blob }]. Returns a message.
+async function deliver(files, zipName){
+  if (dl){                               // inside Claude: .mid isn't allowed on its own, so MIDI goes in a .zip
+    if (files.length === 1 && !files[0].name.endsWith(".mid")){ await dl.save({ filename: files[0].name, data: files[0].blob }); return "Saved " + files[0].name; }
+    const parts = await Promise.all(files.map(async f => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) })));
+    await dl.save({ filename: zipName, data: zipFiles(parts) });
+    return "Saved " + zipName + (files.length > 1 ? " with the " + files.map(f => f.name.split(".").pop()).join(" and ") + " inside." : ". Open the zip to get the .mid file.");
+  }
+  const fl = files.map(f => new File([f.blob], f.name, { type: f.blob.type || "application/octet-stream" }));
+  if (homeScreenIOS() && navigator.canShare?.({ files: fl })){
+    try { await navigator.share({ files: fl }); return "Choose Save to Files to keep " + (fl.length > 1 ? "them." : "it."); }
+    catch (e){ if (e && e.name === "AbortError") return "Not saved."; pendingShare = fl; return "SHARE"; }   // the render took too long for iOS: one more tap
+  }
+  files.forEach((f, i) => setTimeout(() => download(f.name, f.blob), i * 700));
+  return "Saved " + files.map(f => f.name).join(" + ") + " to your downloads.";
+}
+function report(msg){
+  if (msg !== "SHARE"){ $("msg").textContent = msg; return; }
+  $("msg").innerHTML = 'Ready. <button id="shareNow" style="min-height:40px;padding:0 14px">Save the files</button>';
+  $("shareNow").onclick = async () => { const fl = pendingShare; pendingShare = null;
+    try { await navigator.share({ files: fl }); $("msg").textContent = "Choose Save to Files to keep them."; } catch (e) { $("msg").textContent = "Not saved."; } };
+}
+const midiBlob = () => new Blob([midiBytes()], { type: "audio/midi" });
+async function withRender(btnId, label, job){
+  stop();
+  const btn = $(btnId); btn.disabled = true; btn.textContent = "Rendering…";
+  try { $("msg").textContent = "Rendering the loop with " + SOUNDS[S.inst].n + " (" + ENGINES[S.engine] + ")…"; await loadLame(); report(await job(await renderMp3())); }
+  catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
+  btn.disabled = false; btn.textContent = label;
+}
 async function saveMidi(){
   stop();
-  if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save MIDI."; return; }
-  const mid = fileName("mid"), zip = fileName("zip");
-  try {
-    await dl.save({ filename: zip, data: zipOne(mid, midiBytes()) });
-    $("msg").textContent = "Saved " + zip + ". Open the zip to get the .mid file.";
-  } catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
+  try { report(await deliver([{ name: fileName("mid"), blob: midiBlob() }], fileName("zip"))); }
+  catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
 }
-async function saveBoth(){
-  stop();
-  if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save."; return; }
-  const btn = $("both"); btn.disabled = true; btn.textContent = "Rendering…";
-  try {
-    $("msg").textContent = "Rendering the loop with " + SOUNDS[S.inst].n + "…";
-    await loadLame();
-    const mp3 = new Uint8Array(await (await renderMp3()).arrayBuffer());
-    const zip = fileName("zip");
-    $("msg").textContent = "Saving…";
-    await dl.save({ filename: zip, data: zipFiles([{ name: fileName("mid"), data: midiBytes() }, { name: fileName("mp3"), data: mp3 }]) });
-    $("msg").textContent = "Saved " + zip + " with the .mid and the .mp3 inside.";
-  } catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
-  btn.disabled = false; btn.textContent = "Save MIDI + MP3";
-}
-async function saveMp3(){
-  stop();
-  if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save an MP3."; return; }
-  const btn = $("mp3"); btn.disabled = true; btn.textContent = "Rendering…";
-  try {
-    $("msg").textContent = "Rendering the loop with " + SOUNDS[S.inst].n + "…";
-    await loadLame();
-    const blob = await renderMp3();
-    $("msg").textContent = "Saving…";
-    await dl.save({ filename: fileName("mp3"), data: blob });
-    $("msg").textContent = "Saved: " + fileName("mp3");
-  } catch (e) { $("msg").textContent = "MP3 not saved" + (e && e.message ? ": " + e.message : "."); }
-  btn.disabled = false; btn.textContent = "Save MP3";
-}
+const saveMp3 = () => withRender("mp3", "Save MP3", mp3 => deliver([{ name: fileName("mp3"), blob: mp3 }], fileName("zip")));
+const saveBoth = () => withRender("both", "Save MIDI + MP3", mp3 => deliver([{ name: fileName("mid"), blob: midiBlob() }, { name: fileName("mp3"), blob: mp3 }], fileName("zip")));
 
 /* ---------- state ---------- */
 function save(){ try { localStorage.setItem("rogueEcho", JSON.stringify(S)); } catch (e) {} }
@@ -582,6 +679,7 @@ $("newChords").onclick = () => { const sc = SCALES[S.scale][1], minor = (sc[2 % 
   S.progText = walkProgression(rng((Math.random() * 2 ** 32) >>> 0), minor, sc); fillProgs(); rebuild(true); restartIfPlaying(); };
 $("vary").oninput = () => { S.vary = +$("vary").value; $("varyV").textContent = Math.round(S.vary * 100) + "%"; rebuild(true); };
 $("inst").onchange = () => { S.inst = +$("inst").value; save(); };
+$("engine").onchange = () => { S.engine = +$("engine").value; save(); };
 $("sig").onchange = () => { S.sig = +$("sig").value; rebuild(true); restartIfPlaying(); };
 const setBpm = v => { S.bpm = Math.max(40, Math.min(200, Math.round(+v || 80))); $("bpm").value = S.bpm; setDelayTime(); rebuild(true); restartIfPlaying(); };
 $("bpm").onchange = () => setBpm($("bpm").value);
@@ -599,10 +697,12 @@ function start(data){
     if (!saved.v4){ S.progText = typeof saved.prog === "number" && PROGS[saved.prog] ? PROGS[saved.prog] : "iii IV I ii iii I"; S.style = 0; S.vary = 0.6; S.v4 = 1; }
     if (typeof S.progText !== "string" || !S.progText.trim()) S.progText = "iii IV I ii iii I";
     if (!(S.inst >= 0 && S.inst < SOUNDS.length)) S.inst = 20; }
+  if (!(S.engine >= 0 && S.engine < ENGINES.length)) S.engine = 0;
   S.v3 = 1; S.v4 = 1; if (!(S.scale >= 0 && S.scale < SCALES.length)) S.scale = 7; if (!(S.style >= 0 && S.style < STYLES.length)) S.style = 0;
   syncUI(); rebuild(true);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>
 </body>
