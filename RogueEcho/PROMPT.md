@@ -38,25 +38,41 @@ Modelled on `NeutralAmbient8_NNTranscription.mid` (in the repository root).
 | 18–23 | the phrase rings out: a short pause before the next chord |
 
 - The six phrase shapes are taken from the file. They are quantized and cleaned of transcription glitches, and
-  keep the file's velocities, so nothing is random except a ±3 velocity variation.
+  keep the file's velocities.
+- **Variation**, so the loops don't all sound like the example:
+  - **Notes:**
+    - the low note is sometimes the chord's 3rd or 5th (an inversion), sometimes an octave lower;
+    - the echoing note is sometimes a chord tone instead of the key's 5th;
+    - the soft upper notes often form a small stepwise melody over the chord's tones, the octave and the 9th.
+  - **Rhythm:**
+    - the low note and the pivot can swap order;
+    - echoes can be spaced faster (16ths) or slower (8ths, dotted);
+    - an echo can be added or dropped;
+    - velocities vary a little more.
+  - **Chords:**
+    - 28 phrase progressions;
+    - the dice invents a new one more than half the time: a walk over the chords that sound well in the scale,
+      never a diminished chord, 4–8 chords long.
 - Styles:
 
-  | Style | What it does |
-  |---|---|
-  | Neutral Ambient | the file's 6 phrase shapes in the file's order |
-  | Steady | repeats its clearest phrase |
-  | Varied | mixes the shapes, never the same twice in a row |
-  | Sparse | no soft sprinkles, fewer echoes of the 5th |
+  | Style | What it does | Variation |
+  |---|---|---|
+  | Evolving (default) | a different phrase shape every phrase, never the same twice in a row | most |
+  | Neutral Ambient | the file's 6 phrase shapes in the file's order | some |
+  | Steady | repeats its clearest phrase | a little |
+  | Sparse | no soft sprinkles, fewer echoes of the pivot | a lot |
 
+  In the web version a **Variation** slider sets the amount, and a **New chords** button invents a new progression.
 - **Density** sets how long the held notes ring. **Range** sets how many soft upper notes play.
 - Progressions are written one chord per phrase; each chord is held for 2 bars, so the piano roll shows it
   twice.
 - **Loops are about 30 seconds long**, in whole 2-bar phrases: bars = 2 × round(30 s ÷ phrase length), 2–16.
 - **The dice in Echo mode:**
   - key: any;
-  - scale: mostly major (Major, Mixolydian, Lydian), sometimes minor (Natural Minor, Dorian);
+  - scale: mostly major (Major, Mixolydian, Lydian, Major Pentatonic), sometimes minor (Natural Minor, Dorian,
+    Minor Pentatonic);
   - tempo: 84–100 bpm, in 4/4;
-  - progression: one of the 6-chord phrase progressions.
+  - progression: a new chord walk (55%), or a preset that fits the scale.
 - The dice always picks Echo. Arpeggio, Motif, Theme, Groove and Phrase stay in the mode drop-down.
 
 ## Sounds
@@ -96,9 +112,10 @@ Modelled on `NeutralAmbient8_NNTranscription.mid` (in the repository root).
 ## Self-tests
 
 - Every style, in 4/4, 3/4 and 6/8 and in several scales:
-  - every 2-bar phrase has the chord's low note echoing in its first 6 slots;
-  - then the 5th echoes at least 3 times (2 in Sparse);
+  - every 2-bar phrase has an echoing note (a pitch repeated at least 3 times);
   - every note is in the key and inside the loop.
+- Evolving phrases vary: at least 30 of 36 phrases differ.
+- The chord walks are varied and never use diminished chords.
 - The generator is deterministic for a seed.
 - Loops are whole phrases, within one bar of 30 seconds.
 - The dice always picks Echo.

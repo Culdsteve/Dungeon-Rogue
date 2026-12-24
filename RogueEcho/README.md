@@ -14,7 +14,8 @@ A loop is about **30 seconds** (6 phrases at 92 bpm).
 Sounds: 24 soft relaxing pads and 20 distant, mysterious piano and keyboard sounds, plus Arpventcha's sounds.
 Export: MIDI, MP3 and WAV.
 
-Styles: Neutral Ambient (the file's phrase shapes in order), Steady, Varied and Sparse.
+Styles: Evolving (a different phrase every time, the default), Neutral Ambient (the file's phrase shapes in order), Steady and Sparse.
+The dice often invents new chord progressions too.
 
 ## Downloads
 

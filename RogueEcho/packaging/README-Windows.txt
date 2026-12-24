@@ -5,7 +5,8 @@ THE ROGUE ECHO STYLE
   Modelled on the Neutral Ambient 8 MIDI: each chord gets a 2-bar phrase. The chord's
   low note echoes fast, then the 5th of the key echoes (fast, then slowing), soft
   upper notes ring above, then a short pause. Roll the big dice for a new loop of
-  about 30 seconds. Styles: Neutral Ambient, Steady, Varied, Sparse.
+  about 30 seconds. Styles: Evolving (most variety), Neutral Ambient, Steady, Sparse.
+  The dice often invents new chords, too.
   Sounds: 24 soft relaxing pads and 20 distant, mysterious piano & keys sounds
   (Synth tab > preset categories), plus all the Arpventcha sounds.
   Export: MIDI, MP3 and WAV buttons (Save As with the automatic file name).

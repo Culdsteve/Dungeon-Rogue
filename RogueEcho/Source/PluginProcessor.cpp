@@ -498,14 +498,30 @@ void RogueEchoProcessor::diceContext (Clip& c, juce::Random& r) const
     if (genMode == GenMode::Echo && ! isLocked ("mode"))
     {
         // Rogue Echo: calm, mostly major keys at an easy tempo, in 4/4, one chord per 2-bar phrase
-        const bool minor = r.nextFloat() < 0.3f;
-        static const int majors[] = { 0, 5, 4 }, minors[] = { 1, 2 };   // Major, Mixolydian, Lydian / Natural Minor, Dorian
+        bool minor = r.nextFloat() < 0.3f;
+        // Major, Mixolydian, Lydian, Major Pentatonic / Natural Minor, Dorian, Minor Pentatonic
+        static const int majors[] = { 0, 5, 4, 0, 12 }, minors[] = { 1, 2, 1, 13 };
         if (! isLocked ("key"))   c.key = r.nextInt (12);
-        if (! isLocked ("scale")) c.scaleIndex = minor ? minors[r.nextInt (2)] : majors[r.nextInt (3)];
+        if (! isLocked ("scale")) c.scaleIndex = minor ? minors[r.nextInt (4)] : majors[r.nextInt (5)];
+        else
+        {
+            const auto& st = c.scale().steps;
+            minor = st.size() > 2 && st[st.size() == 7 ? 2 : 1] == 3;
+        }
         if (! isLocked ("sig"))   c.sig = TimeSig { 4, 4 };
         if (! isLocked ("bpm"))   c.bpm = std::round (84.0 + r.nextFloat() * 16.0);
         if (! isLocked ("progression"))
-            c.progression = Theory::parseProgression (Generator::phraseProgression (Generator::echoProgressions()[minor ? 6 + r.nextInt (3) : r.nextInt (6)]));
+        {
+            // a new walk over the scale's chords, or a preset that fits the scale
+            const auto all = Generator::echoProgressions();
+            const int nm = Generator::numMajorEchoProgressions();
+            juce::StringArray fits;
+            for (int i = minor ? nm : 0; i < (minor ? all.size() : nm); ++i)
+                if (Generator::progressionFits (all[i], c.scale())) fits.add (all[i]);
+            const auto text = r.nextFloat() < 0.55f || fits.isEmpty() ? Generator::walkProgression (r, minor, c.scale())
+                                                                     : fits[r.nextInt (fits.size())];
+            c.progression = Theory::parseProgression (Generator::phraseProgression (text));
+        }
         return;
     }
     if (! isLocked ("key"))    c.key = r.nextInt (12);

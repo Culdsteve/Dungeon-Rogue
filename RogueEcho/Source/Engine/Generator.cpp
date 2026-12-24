@@ -1,4 +1,5 @@
 #include "Generator.h"
+#include <map>
 #include "NameGenerator.h"
 #include "ExtraModes.h"
 
@@ -39,7 +40,7 @@ juce::String modeShortName (GenMode m) { return juce::StringArray { "Arp", "Moti
 
 juce::StringArray echoStyles()
 {
-    return { "Neutral Ambient", "Steady", "Varied", "Sparse" };
+    return { "Evolving", "Neutral Ambient", "Steady", "Sparse" };
 }
 
 int barsForSeconds (double seconds, double bpm, double beatsPerBar)
@@ -53,7 +54,60 @@ juce::StringArray echoProgressions()
 {
     // one chord per 2-bar phrase; the first is the Neutral Ambient 8 file's own (E F C D E C in C major)
     return { "iii IV I ii iii I", "I V vi IV I V", "vi IV I V vi I", "I iii IV ii I V", "ii IV I vi ii I", "IV I V vi IV I",
-             "i VI III VII i VII", "i iv VI III i VII", "i VII VI VII i iv" };
+             "I vi IV V", "I IV vi V", "vi V IV V", "I iii vi IV", "IV V iii vi", "I V IV IV", "ii V I vi", "I IV I V vi IV",
+             "vi ii V I", "IV vi V I iii IV", "I ii iii IV V vi", "iii vi ii V I IV", "I V vi iii IV I IV V",
+             "i VI III VII i VII", "i iv VI III i VII", "i VII VI VII i iv", "i VI VII i", "i iv v i", "i III VII VI",
+             "VI VII i i", "i v VI III iv i iv v", "i VII VI v" };
+}
+
+int numMajorEchoProgressions() { return 19; }
+
+static bool isDimIn (int d, const ScaleDef& sc)
+{
+    const int n = (int) sc.steps.size();
+    return n == 7 && ((sc.steps[(size_t) ((d + 4) % 7)] - sc.steps[(size_t) (d % 7)] + 12) % 12) != 7;
+}
+
+bool progressionFits (const juce::String& oneChordPerPhrase, const ScaleDef& sc)
+{
+    for (int d : Theory::parseProgression (oneChordPerPhrase)) if (isDimIn (d, sc)) return false;
+    return true;
+}
+
+juce::String walkProgression (juce::Random& r, bool minor, const ScaleDef& sc)
+{
+    // a walk over the chords that sound well in the scale (no diminished chords), one chord per phrase
+    using Opts = std::vector<std::pair<int, int>>;
+    static const std::map<int, Opts> maj { { 0, { {3,25},{4,20},{5,25},{1,15},{2,15} } }, { 1, { {4,40},{3,20},{5,20},{2,20} } },
+        { 2, { {3,40},{5,40},{1,20} } }, { 3, { {0,35},{4,25},{1,15},{5,25} } }, { 4, { {0,40},{5,35},{3,25} } }, { 5, { {3,35},{1,25},{4,20},{2,20} } } };
+    static const std::map<int, Opts> mnr { { 0, { {5,30},{3,20},{6,25},{2,25} } }, { 2, { {5,30},{6,35},{3,20},{0,15} } },
+        { 3, { {0,35},{6,30},{5,20},{4,15} } }, { 4, { {0,40},{5,35},{3,25} } }, { 5, { {2,30},{6,35},{3,20},{0,15} } }, { 6, { {0,40},{2,35},{5,25} } } };
+    const auto& W = minor ? mnr : maj;
+    static const int lens[] = { 4, 4, 5, 6, 6, 8 };
+    const int len = lens[r.nextInt (6)];
+    int d = r.nextFloat() < 0.7f ? 0 : (minor ? (r.nextBool() ? 5 : 2) : (r.nextBool() ? 5 : 3));
+    if (isDimIn (d, sc) || W.count (d) == 0) d = 0;
+    std::vector<int> out { d };
+    while ((int) out.size() < len)
+    {
+        Opts o;
+        for (auto& e : W.at (W.count (d) ? d : 0)) if (! isDimIn (e.first, sc)) o.push_back (e);
+        if (o.empty()) o.push_back ({ 0, 1 });
+        int tot = 0; for (auto& e : o) tot += e.second;
+        int x = r.nextInt (tot);
+        for (auto& e : o) { if (x < e.second) { d = e.first; break; } x -= e.second; }
+        out.push_back (d);
+    }
+    static const char* R[] = { "I", "II", "III", "IV", "V", "VI", "VII" };
+    juce::StringArray names;
+    const int n = (int) sc.steps.size();
+    for (int x : out)
+    {
+        juce::String name (R[x]);
+        if (n == 7 && ((sc.steps[(size_t) ((x + 2) % 7)] - sc.steps[(size_t) x] + 12) % 12) == 3) name = name.toLowerCase();
+        names.add (name);
+    }
+    return names.joinIntoString (" ");
 }
 
 juce::String phraseProgression (const juce::String& oneChordPerPhrase)
@@ -176,38 +230,105 @@ static void writeEcho (Clip& c, const GenParams& p, int, int, bool)
     const int bars = juce::jmax (2, (int) std::round (c.lengthBeats / bpb));
     const int phrases = juce::jmax (1, bars / 2);
     const double total = c.lengthBeats, slot = 2.0 * bpb / 24.0;
-    const int style = juce::jlimit (0, echoStyles().size() - 1, p.style);    // Neutral Ambient, Steady, Varied, Sparse
+    const int style = juce::jlimit (0, echoStyles().size() - 1, p.style);    // Evolving, Neutral Ambient, Steady, Sparse
+    static const float variationOf[] = { 0.65f, 0.35f, 0.25f, 0.55f };
+    const float V = variationOf[style];
     const int tonic = 60 + c.key - (c.key > 6 ? 12 : 0);
+    const int n = juce::jmax (1, (int) sc.steps.size());
     auto pitchOf = [&] (int deg) { return Theory::degreeToPitch (tonic, sc, deg); };
-    const int n = (int) sc.steps.size();
+    auto fold = [] (int pt, int lo, int hi) { while (pt > hi) pt -= 12; while (pt < lo) pt += 12; return pt; };
     const double hold = 0.7 + juce::jlimit (0.0f, 1.0f, p.density) * 0.6;    // density: how long the held notes ring
-    const float upper = juce::jlimit (0.0f, 1.0f, p.range);                   // range: how many soft upper sprinkles
+    const float upperAmt = juce::jlimit (0.0f, 1.0f, p.range);                // range: how many soft upper sprinkles
     juce::Random r (p.seed * 7919 + 13);
+    auto pickW = [&r] (std::initializer_list<std::pair<int, float>> o)
+    {
+        float tot = 0; for (auto& e : o) tot += juce::jmax (0.0f, e.second);
+        float x = r.nextFloat() * tot;
+        for (auto& e : o) { x -= juce::jmax (0.0f, e.second); if (x <= 0) return e.first; }
+        return o.begin()->first;
+    };
     int prev = -1;
+    const int nT = (int) phraseTemplates().size();
 
     for (int ph = 0; ph < phrases; ++ph)
     {
         const double t0 = ph * 2.0 * bpb;
         const int deg = ((c.degreeAtBeat (t0 + 1.0e-3) % n) + n) % n;
-        int tk = style == 1 ? 0 : fileOrder[ph % 6];
-        if (style == 2) { do tk = r.nextInt ((int) phraseTemplates().size()); while (tk == prev); }
+        int tk = style == 2 ? 0 : style == 1 ? fileOrder[ph % 6] : -1;
+        if (tk < 0) { do tk = r.nextInt (nT); while (tk == prev && nT > 1); }
         prev = tk;
-        const int pitch[5] = { deg <= 3 ? pitchOf (deg) : pitchOf (deg - n), pitchOf (4 % n), pitchOf (n), pitchOf (n + 1), pitchOf (n - 1) };
-        int pCount = 0;
-        for (auto& tn : phraseTemplates()[(size_t) tk])
+
+        // ---- which notes play: inversions, chord-tone pivots and little upper melodies come with variation
+        const int fifthDeg = n >= 5 ? (n == 7 ? 4 : 3) : n - 1;
+        int lowP = fold (pitchOf (pickW ({ { deg, 1.0f }, { deg + 2, 0.45f * V }, { deg + 4, 0.35f * V } })), tonic - 7, tonic + 5);
+        if (r.nextFloat() < 0.15f * V) lowP -= 12;
+        const int pivP = fold (pitchOf (pickW ({ { fifthDeg, 1.2f - V }, { deg + 4, 0.6f * V }, { deg + 2, 0.35f * V }, { deg + n, 0.25f * V } })), lowP + 3, lowP + 14);
+        std::vector<int> pool;
+        for (int x : { n, n + 1, n - 1, deg + n, deg + 2 + n, deg + 4 + n })
         {
-            const bool isUpper = tn.role >= U0, isShort = tn.len < 4;
+            const int q = fold (pitchOf (x), pivP + 2, pivP + 14);
+            if (std::find (pool.begin(), pool.end(), q) == pool.end()) pool.push_back (q);
+        }
+        std::sort (pool.begin(), pool.end());
+        const int fixedUp[3] = { fold (pitchOf (n), pivP + 1, pivP + 13), fold (pitchOf (n + 1), pivP + 1, pivP + 13), fold (pitchOf (n - 1), pivP + 1, pivP + 13) };
+        int uIdx = r.nextInt ((int) pool.size()), uDir = r.nextBool() ? 1 : -1;
+        const bool melodic = r.nextFloat() < 0.4f + 0.6f * V;
+
+        // ---- how the phrase moves
+        const bool swapRoles = r.nextFloat() < 0.3f * V;                     // the pivot echoes first, then the low note
+        static const double rates[] = { 1.0, 0.75, 1.5, 1.25 };
+        const double rate = rates[pickW ({ { 0, 2.0f - V }, { 1, 0.8f * V }, { 2, 0.7f * V }, { 3, 0.4f * V } })];
+        const bool dropOne = r.nextFloat() < 0.35f * V, addOne = r.nextFloat() < 0.35f * V;
+        struct X { double at; int len; Role role; int vel; };
+        std::vector<X> tpl;
+        for (auto& tn : phraseTemplates()[(size_t) tk]) tpl.push_back ({ (double) tn.slot, tn.len, tn.role, tn.vel });
+        if (swapRoles) for (auto& x : tpl) x.role = x.role == L ? P : x.role == P ? L : x.role;
+        for (Role role : { L, P })
+        {
+            double g0 = 1.0e9; bool any = false;
+            for (auto& x : tpl) if (x.role == role && x.len < 4) { g0 = juce::jmin (g0, x.at); any = true; }
+            if (! any) continue;
+            for (auto& x : tpl) if (x.role == role) x.at = g0 + (x.at - g0) * rate;
+            std::vector<size_t> shorts;
+            for (size_t i = 0; i < tpl.size(); ++i) if (tpl[i].role == role && tpl[i].len < 4) shorts.push_back (i);
+            std::sort (shorts.begin(), shorts.end(), [&] (size_t a, size_t b) { return tpl[a].at < tpl[b].at; });
+            if (role == P && addOne && shorts.size() > 1)
+            {
+                auto a = tpl[shorts.back()], b = tpl[shorts[shorts.size() - 2]];
+                tpl.push_back ({ a.at + (a.at - b.at) * 1.4, 1, role, juce::jmax (40, a.vel - 12) });
+            }
+            if (role == P && dropOne && shorts.size() > 3)
+                tpl.erase (tpl.begin() + (long) shorts[1 + (size_t) r.nextInt ((int) shorts.size() - 2)]);
+        }
+        std::vector<X> kept;
+        for (auto& x : tpl) if (x.at < 23.5) kept.push_back (x);
+        std::stable_sort (kept.begin(), kept.end(), [] (const X& a, const X& b) { return a.at < b.at; });
+
+        int pCount = 0;
+        const int jit = (int) std::round (3 + 6 * V);
+        for (auto& x : kept)
+        {
+            const bool isUpper = x.role >= U0, isShort = x.len < 4;
             const float coin = r.nextFloat();
-            const int jitter = r.nextInt (7) - 3;
-            if (isUpper && isShort && coin > upper) continue;
-            if (style == 3 && ((isUpper && isShort) || (tn.role == P && isShort && ++pCount > 4))) continue;
-            const double t = t0 + tn.slot * slot;
+            const int jitter = r.nextInt (2 * jit + 1) - jit;
+            if (isUpper && isShort && coin > upperAmt) continue;
+            if (style == 3 && ((isUpper && isShort) || (x.role == P && isShort && ++pCount > 4))) continue;
+            const double t = t0 + std::round (x.at * 4.0) / 4.0 * slot;      // stays on a quarter-slot grid
             if (t >= total - 1.0e-6) continue;
+            int pitch;
+            if (! isUpper) pitch = x.role == L ? lowP : pivP;
+            else if (melodic)
+            {
+                pitch = pool[(size_t) uIdx];
+                uIdx += r.nextFloat() < 0.25f ? 0 : uDir;
+                if (uIdx < 0 || uIdx >= (int) pool.size()) { uDir = -uDir; uIdx = juce::jlimit (0, (int) pool.size() - 1, uIdx + 2 * uDir); }
+            }
+            else pitch = fixedUp[x.role - U0];
             Note nt;
-            nt.pitch = juce::jlimit (0, 127, pitch[tn.role]);
+            nt.pitch = juce::jlimit (0, 127, pitch);
             nt.start = t;
-            nt.length = isShort ? tn.len * slot * 0.85 : tn.len * slot * hold;
-            nt.velocity = juce::jlimit (0.24f, 0.87f, (float) (tn.vel + jitter) / 127.0f);
+            nt.length = isShort ? x.len * slot * 0.85 * juce::jmin (1.0, rate) : x.len * slot * hold;
+            nt.velocity = juce::jlimit (0.24f, 0.87f, (float) (x.vel + jitter) / 127.0f);
             c.notes.push_back (nt);
         }
     }

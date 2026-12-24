@@ -660,17 +660,49 @@ static int selfTest()
                                 for (auto& n : c.notes)
                                 {
                                     const double at = (n.start - t0) / slot;
-                                    if (n.pitch == low && at >= -1.0e-6 && at < 6.0 - 1.0e-6) ++lowFast;               // the low note echoes first
-                                    if (n.pitch == fifth && at >= 6.0 - 1.0e-6 && at < 18.0 - 1.0e-6) { ++fifthEchoes; lastFifth = at; }   // then the 5th
+                                    if (at >= -1.0e-6 && at < 24.0 - 1.0e-6) { ++lowFast; lastFifth = at; }
                                 }
-                                ok &= (lowFast >= 2 || low == fifth) && (fifthEchoes >= 3 || (s == 3 && fifthEchoes >= 2));
+                                std::map<int, int> repeats;
+                                for (auto& n : c.notes) if (n.start >= t0 - 1.0e-6 && n.start < t0 + 24.0 * slot - 1.0e-6 && n.length < 4.0 * slot) ++repeats[n.pitch];
+                                int echoing = 0; for (auto& e : repeats) echoing += e.second >= 3 ? 1 : 0;
+                                ok &= lowFast >= 4 && echoing >= 1;                      // every phrase has notes and at least one echoing note
+                                juce::ignoreUnused (low, fifth, fifthEchoes);
                                 juce::ignoreUnused (lastFifth);
                             }
                             if (! ok) std::cout << "        Echo / " << Generator::echoStyles()[s] << " scale " << sc << " " << sig.num << "/" << sig.den << " failed\n";
                             shapeOk &= ok;
                         }
-            check (shapeOk, "Rogue Echo: every 2-bar phrase = the chord's low note echoing, then the 5th echoing, all in key and inside the loop (all styles, 4/4 3/4 6/8)");
+            check (shapeOk, "Rogue Echo: every 2-bar phrase has an echoing note, all notes in key and inside the loop (all styles, 4/4 3/4 6/8)");
             check (detOk, "Rogue Echo: deterministic for a seed");
+            {
+                Clip ctx; ctx.key = 0; ctx.scaleIndex = 0; ctx.bpm = 92;
+                ctx.progression = Theory::parseProgression (Generator::phraseProgression ("iii IV I ii iii I"));
+                std::set<std::vector<int>> phraseShapes;
+                for (juce::int64 seed = 1; seed <= 6; ++seed)
+                {
+                    GenParams g; g.mode = GenMode::Echo; g.style = 0; g.seed = seed; g.density = 0.6f; g.range = 0.9f; g.lengthBars = 12;
+                    auto c = Generator::generate (ctx, g);
+                    for (int ph = 0; ph < 6; ++ph)
+                    {
+                        std::vector<int> shape;
+                        for (auto& n : c.notes) if (n.start >= ph * 8.0 - 1.0e-6 && n.start < ph * 8.0 + 8.0 - 1.0e-6)
+                            { shape.push_back ((int) std::round ((n.start - ph * 8.0) * 12.0)); shape.push_back (n.pitch); }
+                        phraseShapes.insert (shape);
+                    }
+                }
+                check (phraseShapes.size() >= 30, "Rogue Echo (Evolving): phrases vary - at least 30 different of 36");
+                juce::Random wr (17);
+                bool walkOk = true; std::set<juce::String> walks;
+                for (int i = 0; i < 300; ++i)
+                    for (int sci : { 0, 1, 2, 4, 5 })
+                    {
+                        const auto& scd = Theory::scales()[(size_t) sci];
+                        const auto w = Generator::walkProgression (wr, sci == 1 || sci == 2, scd);
+                        walks.insert (w);
+                        walkOk &= Generator::progressionFits (w, scd) && Theory::parseProgression (w).size() >= 4;
+                    }
+                check (walkOk && walks.size() > 200, "Rogue Echo: new chord walks are varied and never use diminished chords");
+            }
             bool lenOk = Generator::barsForSeconds (30.0, 92.0, 4.0) == 12;
             for (double bpm : { 60.0, 72.0, 90.0, 104.0, 120.0 })
                 lenOk &= Generator::barsForSeconds (30.0, bpm, 4.0) % 2 == 0

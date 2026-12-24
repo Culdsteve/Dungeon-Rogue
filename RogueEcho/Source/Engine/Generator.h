@@ -26,6 +26,11 @@ namespace Generator
     int barsForSeconds (double seconds, double bpm, double beatsPerBar);
     /** Rogue Echo progressions, one chord per 2-bar phrase. */
     juce::StringArray echoProgressions();
+    int numMajorEchoProgressions();   // the first ones suit major-type scales, the rest minor-type
+    /** True when none of the progression's chords is diminished in the scale. */
+    bool progressionFits (const juce::String& oneChordPerPhrase, const ScaleDef& scale);
+    /** A new progression: a walk over the chords that sound well in the scale, one chord per phrase. */
+    juce::String walkProgression (juce::Random&, bool minor, const ScaleDef& scale);
     /** "iii IV I" -> "iii iii IV IV I I" (one chord per bar, each held for a 2-bar phrase). */
     juce::String phraseProgression (const juce::String& oneChordPerPhrase);
     juce::StringArray motifStyles();
