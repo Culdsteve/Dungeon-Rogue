@@ -60,10 +60,10 @@ jobs:
           make_latest: false
           body: |
             **Rogue Echo** — a dungeon echo-motif generator (VST3 instrument + app), built on the Arpventcha engine.
-            Every bar plays **4 different notes, then the last two echo 4 times at the same volume** (a dotted 8th apart);
-            the 4th echo lands on the next bar's new notes. The pattern repeats in every bar, following the chords.
+            Modelled on the Neutral Ambient 8 MIDI: each chord gets a **2-bar phrase**. The chord's low note echoes fast,
+            then the 5th echoes and slows down, soft upper notes ring above, then a short pause.
             Sounds: 24 soft relaxing pads + 20 distant, mysterious piano & keys. Export: MIDI, MP3, WAV. Each roll of the dice makes a loop of about
-            **30 seconds**. Styles: Rising, Falling, Arch, Valley, Stepwise, Leaping, Zigzag, Wander.
+            **30 seconds**. Styles: Neutral Ambient, Steady, Varied, Sparse.
             **Windows:** `RogueEcho-Windows-x64.zip` (Standalone `Rogue Echo.exe` + `Rogue Echo.vst3`).
             **Mac, big-button mobile layout (StudioPort / iPhone / iPad):** `RogueEcho-Mobile-macOS.zip` (Rogue Echo Mobile VST3 + AU + app).
             **Android:** `RogueEcho-Android.apk` (Android 7.0+; allow "install unknown apps" once).

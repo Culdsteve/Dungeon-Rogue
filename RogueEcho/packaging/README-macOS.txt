@@ -2,15 +2,14 @@ ROGUE ECHO - dungeon echo motif generator (macOS, Universal)
 =========================================================================
 
 THE ROGUE ECHO STYLE
-  Every bar: 4 different notes, then the last two notes echo 4 times at the same volume
-  (a dotted 8th apart, like a tape echo); the 4th echo lands on the start of the next
-  bar's new notes. The shape repeats in every bar, following the chords. Roll the big
-  dice for a new loop of about 30 seconds.
+  Modelled on the Neutral Ambient 8 MIDI: each chord gets a 2-bar phrase. The chord's
+  low note echoes fast, then the 5th of the key echoes (fast, then slowing), soft
+  upper notes ring above, then a short pause. Roll the big dice for a new loop of
+  about 30 seconds. Styles: Neutral Ambient, Steady, Varied, Sparse.
   Sounds: 24 soft relaxing pads and 20 distant, mysterious piano & keys sounds
   (Synth tab > preset categories), plus all the Arpventcha sounds.
   Export: MIDI, MP3 and WAV buttons (Save As with the automatic file name).
-  Styles (the shape of the 4 notes): Rising, Falling, Arch, Valley, Stepwise, Leaping,
-  Zigzag, Wander. The other generator modes (Arpeggio, Motif, Theme, Groove, Phrase)
+  The other generator modes (Arpeggio, Motif, Theme, Groove, Phrase)
   are still in the mode drop-down.
 
 One download for Apple silicon (M1/M2/M3/M4) and Intel Macs, macOS 10.13 or newer.

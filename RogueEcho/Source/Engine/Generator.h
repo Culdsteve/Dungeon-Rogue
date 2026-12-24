@@ -24,6 +24,10 @@ namespace Generator
     juce::StringArray echoStyles();
     /** Bars that make a loop of about 30 seconds at this tempo / time signature (1..16). */
     int barsForSeconds (double seconds, double bpm, double beatsPerBar);
+    /** Rogue Echo progressions, one chord per 2-bar phrase. */
+    juce::StringArray echoProgressions();
+    /** "iii IV I" -> "iii iii IV IV I I" (one chord per bar, each held for a 2-bar phrase). */
+    juce::String phraseProgression (const juce::String& oneChordPerPhrase);
     juce::StringArray motifStyles();
     /** Arp: arpeggio patterns; Motif: motif shapes; Theme: moods; Groove: riffs; Phrase: phrase forms. */
     juce::StringArray stylesFor (GenMode m);

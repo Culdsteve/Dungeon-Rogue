@@ -23,8 +23,9 @@ struct Note
     }
 };
 
-/** Echo: Rogue Echo's own style - every bar plays 4 different notes, then the last two notes echo at the
-    same volume, then a short pause (see Generator::echoStyles()). */
+/** Echo: Rogue Echo's own style, modelled on the NeutralAmbient8 MIDI - 2-bar phrases where the chord's low
+    note echoes fast then holds, the 5th of the key echoes and slows, soft upper notes ring above, then a pause
+    (see Generator::echoStyles()). */
 enum class GenMode { Arp = 0, Motif = 1, Theme = 2, Groove = 3, Phrase = 4, Echo = 5 };
 constexpr int numGenModes = 6;
 /** Stored mode numbers (older files only know 0 / 1), clamped into range. */

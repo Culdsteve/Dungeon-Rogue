@@ -134,14 +134,15 @@ RogueEchoProcessor::RogueEchoProcessor()
 
     rng.setSeedRandomly();
     seed = rng.nextInt64() & 0x7fffffff;
-    clip.key = 9;          // A minor, 80 bpm: a dark dungeon start
-    clip.scaleIndex = 1;   // natural minor
-    clip.bpm = 80.0;
-    clip.progression = Theory::parseProgression ("i VI III VII");
+    clip.key = 0;          // C major, 92 bpm, iii IV I ii iii I: the Neutral Ambient 8 file's own key, tempo and chords
+    clip.scaleIndex = 0;   // Major (Ionian)
+    clip.bpm = 92.0;
+    clip.progression = Theory::parseProgression (Generator::phraseProgression (Generator::echoProgressions()[0]));
     genMode = GenMode::Echo;
     genStyle = 0;
-    // a loop of about 30 seconds (10 bars at 80 bpm)
+    // a loop of about 30 seconds (6 two-bar phrases at 92 bpm)
     setParamValue (apvts, IDs::length, (float) Generator::barsForSeconds (30.0, clip.bpm, clip.beatsPerBar()));
+    setParamValue (apvts, IDs::range, 0.9f);   // Echo: most of the soft upper notes
     if (auto* p = findFactoryPreset (currentPresetName)) applySynthPreset (*p);
     applyMixerPreset (Mixer::defaultPreset());
     regenPending.store (false);
@@ -494,6 +495,19 @@ void RogueEchoProcessor::makeVariation()
 
 void RogueEchoProcessor::diceContext (Clip& c, juce::Random& r) const
 {
+    if (genMode == GenMode::Echo && ! isLocked ("mode"))
+    {
+        // Rogue Echo: calm, mostly major keys at an easy tempo, in 4/4, one chord per 2-bar phrase
+        const bool minor = r.nextFloat() < 0.3f;
+        static const int majors[] = { 0, 5, 4 }, minors[] = { 1, 2 };   // Major, Mixolydian, Lydian / Natural Minor, Dorian
+        if (! isLocked ("key"))   c.key = r.nextInt (12);
+        if (! isLocked ("scale")) c.scaleIndex = minor ? minors[r.nextInt (2)] : majors[r.nextInt (3)];
+        if (! isLocked ("sig"))   c.sig = TimeSig { 4, 4 };
+        if (! isLocked ("bpm"))   c.bpm = std::round (84.0 + r.nextFloat() * 16.0);
+        if (! isLocked ("progression"))
+            c.progression = Theory::parseProgression (Generator::phraseProgression (Generator::echoProgressions()[minor ? 6 + r.nextInt (3) : r.nextInt (6)]));
+        return;
+    }
     if (! isLocked ("key"))    c.key = r.nextInt (12);
     if (! isLocked ("scale"))  c.scaleIndex = r.nextInt ((int) Theory::scales().size());
     if (! isLocked ("sig"))
@@ -523,9 +537,9 @@ void RogueEchoProcessor::rollDice()
     const bool inBar = selectedBar >= 0;   // a selected bar: only its notes change, the clip's context stays
     if (! inBar) diceContext (c, rng);
     if (! inBar && genMode == GenMode::Theme) applyMoodContext (c, genStyle, rng);
-    if (! isLocked ("density")) setParamValue (apvts, IDs::density, r (0.25f, 0.9f));
-    if (! isLocked ("range"))   setParamValue (apvts, IDs::range, r (0.1f, 0.8f));
     const bool echo = genMode == GenMode::Echo;
+    if (! isLocked ("density")) setParamValue (apvts, IDs::density, echo ? r (0.45f, 0.85f) : r (0.25f, 0.9f));
+    if (! isLocked ("range"))   setParamValue (apvts, IDs::range, echo ? r (0.6f, 1.0f) : r (0.1f, 0.8f));
     if (! isLocked ("rest"))    setParamValue (apvts, IDs::rest, echo || rng.nextFloat() < 0.5f ? 0.0f : r (0.05f, 0.4f));
     if (! isLocked ("speed") && ! inBar)
     {
@@ -1259,8 +1273,8 @@ Clip RogueEchoProcessor::makeRandomClip (const Clip& context, juce::Random& r, b
         if (! isLocked ("style"))   g.style = r.nextInt (Generator::stylesFor (g.mode).size());
         g.style = juce::jlimit (0, Generator::stylesFor (g.mode).size() - 1, g.style);
         if (g.mode == GenMode::Theme) applyMoodContext (ctx, g.style, r);
-        if (! isLocked ("density")) g.density = rr (0.25f, 0.9f);
-        if (! isLocked ("range"))   g.range = rr (0.1f, 0.8f);
+        if (! isLocked ("density")) g.density = g.mode == GenMode::Echo ? rr (0.45f, 0.85f) : rr (0.25f, 0.9f);
+        if (! isLocked ("range"))   g.range = g.mode == GenMode::Echo ? rr (0.6f, 1.0f) : rr (0.1f, 0.8f);
         if (! isLocked ("length"))  { static const int bars[] = { 2, 4, 4, 4, 8 };
                                       g.lengthBars = g.mode == GenMode::Echo ? Generator::barsForSeconds (30.0, ctx.bpm, ctx.beatsPerBar())
                                                                               : bars[r.nextInt (5)]; }

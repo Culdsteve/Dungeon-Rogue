@@ -39,13 +39,30 @@ juce::String modeShortName (GenMode m) { return juce::StringArray { "Arp", "Moti
 
 juce::StringArray echoStyles()
 {
-    return { "Rising", "Falling", "Arch", "Valley", "Stepwise", "Leaping", "Zigzag", "Wander" };
+    return { "Neutral Ambient", "Steady", "Varied", "Sparse" };
 }
 
 int barsForSeconds (double seconds, double bpm, double beatsPerBar)
 {
-    const double bars = seconds * juce::jmax (1.0, bpm) / 60.0 / juce::jmax (0.5, beatsPerBar);
-    return juce::jlimit (1, 16, (int) std::round (bars));
+    // Rogue Echo works in 2-bar phrases: an even number of bars
+    const double phrases = seconds * juce::jmax (1.0, bpm) / 60.0 / juce::jmax (0.5, beatsPerBar) / 2.0;
+    return 2 * juce::jlimit (1, 8, (int) std::round (phrases));
+}
+
+juce::StringArray echoProgressions()
+{
+    // one chord per 2-bar phrase; the first is the Neutral Ambient 8 file's own (E F C D E C in C major)
+    return { "iii IV I ii iii I", "I V vi IV I V", "vi IV I V vi I", "I iii IV ii I V", "ii IV I vi ii I", "IV I V vi IV I",
+             "i VI III VII i VII", "i iv VI III i VII", "i VII VI VII i iv" };
+}
+
+juce::String phraseProgression (const juce::String& oneChordPerPhrase)
+{
+    juce::StringArray out, in;
+    in.addTokens (oneChordPerPhrase, " ", "");
+    in.removeEmptyStrings();
+    for (auto& t : in) { out.add (t); out.add (t); }
+    return out.joinIntoString (" ");
 }
 
 int rangeOctaves (float r) { return juce::jlimit (1, 4, 1 + (int) std::round (juce::jlimit (0.0f, 1.0f, r) * 3.0f)); }
@@ -120,100 +137,100 @@ namespace
         steps 0-3  the four notes      steps 4-5  echo of notes 3 and 4      steps 6-7  pause
     The four notes come from the bar's chord (or the scale for Stepwise), so the motif follows the
     progression while its shape (the style) repeats in every bar. */
-static constexpr int echoRepeats = 4;   // notes 3 and 4 echo 4 times
-
-static void writeEcho (Clip& c, const GenParams& p, int base, int octaves, bool sevenths)
+/* Rogue Echo phrases, modelled on the NeutralAmbient8 MIDI: six phrase shapes of about 5 seconds, quantized to
+   triplet 8ths (24 slots per 2-bar phrase) and cleaned of transcription glitches.
+   Roles: L = the low note of the phrase's chord (fast echoes, then held), P = the 5th of the key (the echoing
+   pivot), U0 / U1 / Um = soft upper notes: the octave, the 9th and the 7th. */
+namespace
 {
-    const double bpb = c.beatsPerBar();
-    const double u = bpb / 16.0;                      // a sixteenth of the bar (a 16th note in 4/4)
-    const int bars = juce::jmax (1, (int) std::round (c.lengthBeats / bpb));
-    const double total = bars * bpb;
-    const int style = juce::jlimit (0, echoStyles().size() - 1, p.style);
-    juce::Random shapeR (p.seed * 31337 + 11);
-    // Wander: one random shape (4 different positions in the chord pool) used in every bar
-    int wander[4] = { 0, 2, 1, 3 };
+    enum Role { L, P, U0, U1, Um };
+    struct TNote { int slot, len; Role role; int vel; };
+    const std::vector<std::vector<TNote>>& phraseTemplates()
     {
-        std::vector<int> idx { 0, 1, 2, 3, 4, 5 };
-        for (int i = (int) idx.size() - 1; i > 0; --i) std::swap (idx[(size_t) i], idx[(size_t) shapeR.nextInt (i + 1)]);
-        for (int i = 0; i < 4; ++i) wander[i] = idx[(size_t) i];
-    }
-    const float d = juce::jlimit (0.0f, 1.0f, p.density);
-    const double sustain = 0.55 + d * 0.4;            // density: from detached to legato
-    juce::Random velR (p.seed * 977 + 7);
-
-    for (int bar = 0; bar < bars; ++bar)
-    {
-        const double t0 = bar * bpb;
-        const int deg = c.degreeAtBeat (t0 + 1.0e-3);
-        auto pool = chordPool (c, deg, base, juce::jmax (2, octaves), sevenths);   // at least 2 octaves: enough different notes
-        const int n = (int) pool.size();
-        auto at = [&] (int i) { return pool[(size_t) juce::jlimit (0, n - 1, i)]; };
-        int four[4];
-        switch (style)
-        {
-            case 0: four[0] = at (0); four[1] = at (1); four[2] = at (2); four[3] = at (3); break;              // Rising
-            case 1: four[0] = at (3); four[1] = at (2); four[2] = at (1); four[3] = at (0); break;              // Falling
-            case 2: four[0] = at (0); four[1] = at (2); four[2] = at (3); four[3] = at (1); break;              // Arch
-            case 3: four[0] = at (3); four[1] = at (1); four[2] = at (0); four[3] = at (2); break;              // Valley
-            case 4:                                                                                               // Stepwise (scale)
-            {
-                const int d0 = Theory::pitchToDegree (c.rootMidi(), c.scale(), at (0));
-                for (int i = 0; i < 4; ++i) four[i] = Theory::degreeToPitch (c.rootMidi(), c.scale(), d0 + i);
-                break;
-            }
-            case 5: four[0] = at (0); four[1] = at (2); four[2] = at (4); four[3] = at (5); break;              // Leaping
-            case 6: four[0] = at (1); four[1] = at (0); four[2] = at (3); four[3] = at (2); break;              // Zigzag
-            default: for (int i = 0; i < 4; ++i) four[i] = at (wander[i]); break;                               // Wander
-        }
-        // make sure the four notes are all different (small chord pools)
-        for (int i = 1; i < 4; ++i)
-            for (int j = 0; j < i; ++j)
-                if (four[i] == four[j]) { four[i] = Theory::degreeToPitch (c.rootMidi(), c.scale(), Theory::pitchToDegree (c.rootMidi(), c.scale(), four[i]) + 1); j = -1; }
-
-        float vel[4];
-        for (int i = 0; i < 4; ++i)
-            vel[i] = juce::jlimit (0.3f, 1.0f, (i == 0 ? 0.86f : 0.74f) + (velR.nextFloat() - 0.5f) * 0.08f);
-
-        auto add = [&] (int pitch, double at16, float v)
-        {
-            Note nt;
-            nt.pitch = juce::jlimit (0, 127, pitch);
-            nt.start = std::fmod (t0 + at16 * u, total);   // the last echo of the last bar wraps to the loop start
-            nt.length = 2.0 * u * sustain;
-            nt.velocity = v;
-            c.notes.push_back (nt);
+        static const std::vector<std::vector<TNote>> t {
+            { { 0,1,L,80 },{ 1,2,L,88 },{ 3,1,L,90 },{ 4,1,L,78 },{ 5,1,L,86 },{ 6,16,L,66 },                                   // A
+              { 6,1,P,70 },{ 7,1,P,93 },{ 8,1,P,94 },{ 9,2,P,86 },{ 11,2,P,84 },{ 13,3,P,80 },{ 16,12,P,66 },
+              { 0,16,U1,60 },{ 3,1,U0,55 },{ 4,2,U0,52 },{ 7,1,U0,55 },{ 8,2,U0,53 },{ 12,1,U0,60 },{ 17,1,U0,54 },{ 17,4,U1,48 } },
+            { { 0,3,U1,52 },{ 0,1,L,76 },{ 1,1,L,84 },{ 3,3,L,80 },{ 3,3,U0,55 },{ 4,4,U1,56 },{ 6,3,U0,58 },                   // B
+              { 6,1,P,74 },{ 7,1,P,95 },{ 8,1,P,94 },{ 9,3,P,80 },{ 11,1,P,92 },{ 12,12,P,70 },{ 7,15,L,58 },
+              { 9,3,U1,48 },{ 10,5,U0,53 },{ 16,1,U0,46 },{ 19,1,U1,44 } },
+            { { 0,3,U0,70 },{ 0,1,L,74 },{ 1,1,L,83 },{ 3,3,L,82 },{ 3,3,U0,58 },{ 6,2,U0,48 },{ 6,12,L,61 },                   // C
+              { 6,1,P,74 },{ 7,1,P,92 },{ 8,1,P,83 },{ 9,1,P,79 },{ 10,3,P,85 },{ 12,4,P,81 },{ 17,5,P,69 },
+              { 8,10,Um,58 },{ 18,2,U0,44 } },
+            { { 0,2,U1,74 },{ 0,1,L,73 },{ 1,1,L,82 },{ 2,7,U1,70 },{ 3,1,U0,74 },{ 4,10,U0,62 },{ 6,1,L,70 },{ 10,2,L,48 },{ 14,2,L,49 },  // D
+              { 6,1,P,62 },{ 7,1,P,91 },{ 8,1,P,87 },{ 9,2,P,76 },{ 11,1,P,86 },{ 12,3,P,76 },{ 16,8,P,68 },
+              { 8,16,U1,58 },{ 15,3,U0,54 },{ 20,3,U0,47 } },
+            { { 0,1,L,78 },{ 1,4,L,85 },{ 5,1,L,75 },{ 6,4,L,56 },{ 10,4,L,52 },{ 14,3,L,58 },{ 18,2,L,56 },                   // E
+              { 0,6,U1,66 },{ 7,7,U1,56 },{ 14,7,U1,56 },{ 3,3,U0,70 },{ 6,14,U0,62 },{ 21,3,U0,52 },
+              { 6,2,P,70 },{ 8,3,P,60 },{ 12,1,P,78 },{ 13,2,P,62 },{ 15,9,P,50 } },
         };
-        // The 4 new notes, as 8th notes: 16ths 0, 2, 4, 6
-        for (int i = 0; i < 4; ++i) add (four[i], 2 * i, vel[i]);
-        // Notes 3 and 4 echo 4 times, at the same volume, every dotted 8th (3 sixteenths), like a tape echo:
-        //   note 3 at 7, 10, 13, 16 and note 4 at 9, 12, 15, 18, so the 4th echo plays over
-        //   the start of the next bar's new notes.
-        for (int k = 1; k <= echoRepeats; ++k)
+        return t;
+    }
+    const int fileOrder[6] = { 1, 4, 0, 2, 3, 0 };   // B E A C D A: the order of the phrases in the file
+}
+
+static void writeEcho (Clip& c, const GenParams& p, int, int, bool)
+{
+    const auto& sc = c.scale();
+    const double bpb = c.beatsPerBar();
+    const int bars = juce::jmax (2, (int) std::round (c.lengthBeats / bpb));
+    const int phrases = juce::jmax (1, bars / 2);
+    const double total = c.lengthBeats, slot = 2.0 * bpb / 24.0;
+    const int style = juce::jlimit (0, echoStyles().size() - 1, p.style);    // Neutral Ambient, Steady, Varied, Sparse
+    const int tonic = 60 + c.key - (c.key > 6 ? 12 : 0);
+    auto pitchOf = [&] (int deg) { return Theory::degreeToPitch (tonic, sc, deg); };
+    const int n = (int) sc.steps.size();
+    const double hold = 0.7 + juce::jlimit (0.0f, 1.0f, p.density) * 0.6;    // density: how long the held notes ring
+    const float upper = juce::jlimit (0.0f, 1.0f, p.range);                   // range: how many soft upper sprinkles
+    juce::Random r (p.seed * 7919 + 13);
+    int prev = -1;
+
+    for (int ph = 0; ph < phrases; ++ph)
+    {
+        const double t0 = ph * 2.0 * bpb;
+        const int deg = ((c.degreeAtBeat (t0 + 1.0e-3) % n) + n) % n;
+        int tk = style == 1 ? 0 : fileOrder[ph % 6];
+        if (style == 2) { do tk = r.nextInt ((int) phraseTemplates().size()); while (tk == prev); }
+        prev = tk;
+        const int pitch[5] = { deg <= 3 ? pitchOf (deg) : pitchOf (deg - n), pitchOf (4 % n), pitchOf (n), pitchOf (n + 1), pitchOf (n - 1) };
+        int pCount = 0;
+        for (auto& tn : phraseTemplates()[(size_t) tk])
         {
-            add (four[2], 4 + 3 * k, vel[2]);
-            add (four[3], 6 + 3 * k, vel[3]);
+            const bool isUpper = tn.role >= U0, isShort = tn.len < 4;
+            const float coin = r.nextFloat();
+            const int jitter = r.nextInt (7) - 3;
+            if (isUpper && isShort && coin > upper) continue;
+            if (style == 3 && ((isUpper && isShort) || (tn.role == P && isShort && ++pCount > 4))) continue;
+            const double t = t0 + tn.slot * slot;
+            if (t >= total - 1.0e-6) continue;
+            Note nt;
+            nt.pitch = juce::jlimit (0, 127, pitch[tn.role]);
+            nt.start = t;
+            nt.length = isShort ? tn.len * slot * 0.85 : tn.len * slot * hold;
+            nt.velocity = juce::jlimit (0.24f, 0.87f, (float) (tn.vel + jitter) / 127.0f);
+            c.notes.push_back (nt);
         }
     }
 
-    // An echo that lands on the same pitch at the same moment as a new note merges into it;
-    // and a note is cut short where the same pitch plays again (no overlapping same-pitch notes).
+    // Same pitch at the same moment: one note. A note is cut short where the same pitch plays again.
     std::sort (c.notes.begin(), c.notes.end(), [] (const Note& a, const Note& b) { return a.start < b.start || (a.start == b.start && a.pitch < b.pitch); });
     std::vector<Note> merged;
-    for (auto& n : c.notes)
+    for (auto& nt : c.notes)
     {
         bool dup = false;
         for (auto& m : merged)
-            if (m.pitch == n.pitch && std::abs (m.start - n.start) < 1.0e-6) { m.velocity = juce::jmax (m.velocity, n.velocity); dup = true; break; }
-        if (! dup) merged.push_back (n);
+            if (m.pitch == nt.pitch && std::abs (m.start - nt.start) < 1.0e-6)
+            { m.velocity = juce::jmax (m.velocity, nt.velocity); m.length = juce::jmax (m.length, nt.length); dup = true; break; }
+        if (! dup) merged.push_back (nt);
     }
     for (size_t i = 0; i < merged.size(); ++i)
         for (size_t j = i + 1; j < merged.size(); ++j)
             if (merged[j].pitch == merged[i].pitch)
             {
-                if (merged[j].start < merged[i].end()) merged[i].length = juce::jmax (u * 0.5, merged[j].start - merged[i].start - 1.0e-4);
+                if (merged[j].start < merged[i].end()) merged[i].length = juce::jmax (slot * 0.5, merged[j].start - merged[i].start - 1.0e-4);
                 break;
             }
-    for (auto& n : merged) if (n.end() > total) n.length = juce::jmax (u * 0.5, total - n.start - 1.0e-4);
+    for (auto& nt : merged) if (nt.end() > total) nt.length = juce::jmax (slot * 0.5, total - nt.start - 1.0e-4);
     c.notes = std::move (merged);
 }
 

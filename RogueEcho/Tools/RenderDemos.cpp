@@ -631,72 +631,51 @@ static int selfTest()
         for (int i = 0; i < 600; ++i) seen.insert ((int) Generator::randomMode (dr));
         check (seen.size() == 1 && *seen.begin() == (int) GenMode::Echo, "dice: always picks Rogue Echo's echo style");
 
-        // ---- Rogue Echo: 4 different notes, then the last two echo 4 times at the same volume; every bar
+        // ---- Rogue Echo: 2-bar phrases modelled on the NeutralAmbient8 MIDI
         {
             bool shapeOk = true, detOk = true;
             for (int s = 0; s < Generator::echoStyles().size(); ++s)
-                for (int sc : { 0, 1, 4 })
+                for (int sc : { 0, 1, 5 })
                     for (auto sig : { TimeSig { 4, 4 }, TimeSig { 3, 4 }, TimeSig { 6, 8 } })
                         for (juce::int64 seed : { 2, 41, 999 })
                         {
-                            Clip ctx; ctx.key = 9; ctx.scaleIndex = sc; ctx.sig = sig; ctx.bpm = 80; ctx.progression = { 0, 5, 2, 6 };
-                            GenParams g; g.mode = GenMode::Echo; g.style = s; g.seed = seed; g.density = 0.6f; g.range = 0.3f;
+                            Clip ctx; ctx.key = 0; ctx.scaleIndex = sc; ctx.sig = sig; ctx.bpm = 92;
+                            ctx.progression = Theory::parseProgression (Generator::phraseProgression ("iii IV I ii iii I"));
+                            GenParams g; g.mode = GenMode::Echo; g.style = s; g.seed = seed; g.density = 0.6f; g.range = 0.9f;
                             g.lengthBars = Generator::barsForSeconds (30.0, ctx.bpm, ctx.beatsPerBar());
                             auto c = Generator::generate (ctx, g);
                             detOk &= c.notes == Generator::generate (ctx, g).notes;
-                            const double bpb = c.beatsPerBar(), u = bpb / 16.0, total = c.lengthBeats;
-                            const int bars = (int) std::round (total / bpb);
-                            auto find = [&] (double t, int pitch) -> const Note*
+                            const double bpb = c.beatsPerBar(), slot = 2.0 * bpb / 24.0, total = c.lengthBeats;
+                            const int phrases = (int) std::round (total / bpb) / 2;
+                            const int fifth = Theory::degreeToPitch (60, c.scale(), 4);
+                            bool ok = g.lengthBars % 2 == 0 && phrases >= 1;
+                            for (auto& n : c.notes) ok &= n.start >= -1.0e-9 && n.end() <= total + 1.0e-6 && Theory::isInScale (n.pitch, c.key, c.scale());
+                            for (int ph = 0; ok && ph < phrases; ++ph)
                             {
-                                t = std::fmod (t, total);
-                                for (auto& n : c.notes) if (n.pitch == pitch && std::abs (n.start - t) < 1.0e-6) return &n;
-                                return nullptr;
-                            };
-                            auto startsAt = [&] (double t) { std::vector<const Note*> v; for (auto& n : c.notes) if (std::abs (n.start - std::fmod (t, total)) < 1.0e-6) v.push_back (&n); return v; };
-                            bool ok = true;
-                            std::vector<int> n3 ((size_t) bars, -1), n4 ((size_t) bars, -1);
-                            std::vector<float> v3 ((size_t) bars, 0.0f), v4 ((size_t) bars, 0.0f);
-                            for (int b = 0; b < bars; ++b)   // notes 3 and 4 (16ths 4 and 6) never share their moment
-                            {
-                                auto a = startsAt (b * bpb + 4 * u), z = startsAt (b * bpb + 6 * u);
-                                ok &= a.size() == 1 && z.size() == 1;
-                                if (a.size() == 1) { n3[(size_t) b] = a[0]->pitch; v3[(size_t) b] = a[0]->velocity; }
-                                if (z.size() == 1) { n4[(size_t) b] = z[0]->pitch; v4[(size_t) b] = z[0]->velocity; }
-                            }
-                            for (int b = 0; ok && b < bars; ++b)
-                            {
-                                const double t0 = b * bpb;
-                                const int pb = (b + bars - 1) % bars;
-                                int four[4] = { -1, -1, n3[(size_t) b], n4[(size_t) b] }; float vel[4] = { 0, 0, v3[(size_t) b], v4[(size_t) b] };
-                                for (int i = 0; i < 2; ++i)   // notes 1 and 2 share their moment with the previous bar's 4th echo
+                                const double t0 = ph * 2.0 * bpb;
+                                const int deg = c.degreeAtBeat (t0 + 1.0e-3);
+                                const int low = deg <= 3 ? Theory::degreeToPitch (60, c.scale(), deg) : Theory::degreeToPitch (60, c.scale(), deg - 7);
+                                int lowFast = 0, fifthEchoes = 0;
+                                double lastFifth = -1.0;
+                                for (auto& n : c.notes)
                                 {
-                                    auto v = startsAt (t0 + 2 * i * u);
-                                    const int prevEcho = i == 0 ? n3[(size_t) pb] : n4[(size_t) pb];
-                                    for (auto* n : v) if (n->pitch != prevEcho || v.size() == 1) four[i] = n->pitch;
-                                    ok &= v.size() >= 1 && v.size() <= 2 && four[i] >= 0;
+                                    const double at = (n.start - t0) / slot;
+                                    if (n.pitch == low && at >= -1.0e-6 && at < 6.0 - 1.0e-6) ++lowFast;               // the low note echoes first
+                                    if (n.pitch == fifth && at >= 6.0 - 1.0e-6 && at < 18.0 - 1.0e-6) { ++fifthEchoes; lastFifth = at; }   // then the 5th
                                 }
-                                if (! ok) break;
-                                ok &= std::set<int> { four[0], four[1], four[2], four[3] }.size() == 4;   // 4 different notes (checked below via echoes too)
-                                for (int k = 1; k <= 4; ++k)                                               // notes 3 + 4 echo 4 times
-                                {
-                                    auto e3 = find (t0 + (4 + 3 * k) * u, four[2]);
-                                    auto e4 = find (t0 + (6 + 3 * k) * u, four[3]);
-                                    ok &= e3 != nullptr && e4 != nullptr;
-                                    if (k < 4 && e3 && e4) ok &= e3->velocity == vel[2] && e4->velocity == vel[3];   // at the same volume
-                                }
-                                ok &= find (t0 + 16 * u, four[2]) != nullptr;   // the 4th echo plays at the start of the next set of notes
+                                ok &= (lowFast >= 2 || low == fifth) && (fifthEchoes >= 3 || (s == 3 && fifthEchoes >= 2));
+                                juce::ignoreUnused (lastFifth);
                             }
-                            for (auto& n : c.notes) ok &= n.start >= -1.0e-9 && n.end() <= total + 1.0e-6;
                             if (! ok) std::cout << "        Echo / " << Generator::echoStyles()[s] << " scale " << sc << " " << sig.num << "/" << sig.den << " failed\n";
                             shapeOk &= ok;
                         }
-            check (shapeOk, "Rogue Echo: every bar = 4 different notes, then notes 3+4 echo 4 times at the same volume, the last echo over the next bar's start (all styles, 4/4 3/4 6/8)");
+            check (shapeOk, "Rogue Echo: every 2-bar phrase = the chord's low note echoing, then the 5th echoing, all in key and inside the loop (all styles, 4/4 3/4 6/8)");
             check (detOk, "Rogue Echo: deterministic for a seed");
-            const double secs = Generator::barsForSeconds (30.0, 80.0, 4.0) * 4.0 * 60.0 / 80.0;
-            bool lenOk = std::abs (secs - 30.0) < 0.1;
+            bool lenOk = Generator::barsForSeconds (30.0, 92.0, 4.0) == 12;
             for (double bpm : { 60.0, 72.0, 90.0, 104.0, 120.0 })
-                lenOk &= std::abs (Generator::barsForSeconds (30.0, bpm, 4.0) * 4.0 * 60.0 / bpm - 30.0) <= 2.0 * 60.0 / bpm + 1.0e-6;
-            check (lenOk, "Rogue Echo: loops are about 30 seconds long");
+                lenOk &= Generator::barsForSeconds (30.0, bpm, 4.0) % 2 == 0
+                         && std::abs (Generator::barsForSeconds (30.0, bpm, 4.0) * 4.0 * 60.0 / bpm - 30.0) <= 4.0 * 60.0 / bpm + 1.0e-6;   // within one bar
+            check (lenOk, "Rogue Echo: loops are about 30 seconds long (whole 2-bar phrases)");
         }
 
         Clip base;
@@ -867,23 +846,24 @@ int main (int argc, char** argv)
     outDir.createDirectory();
 
     // Rogue Echo demos: every loop is about 30 seconds (bars chosen for the tempo)
+    // Rogue Echo demos: 2-bar phrases modelled on the NeutralAmbient8 MIDI, about 30 seconds each
     const std::vector<Demo> demos {
-        { "Crypt torch echo (Rising)",       "Moonlight Keys",   GenMode::Echo, "Rising",   "Natural Minor",    9, 80, "i VI III VII", 0.6f, 0.3f, 10, 11, 1, nullptr, 1.0, {4,4},
-          0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Rising; tape echo FX" },
-        { "Catacomb bells (Falling)",        "Distant Grand",    GenMode::Echo, "Falling",  "Phrygian",         4, 72, "i II i VII",   0.5f, 0.3f,  9, 23, 1, nullptr, 1.0, {4,4},
-          0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Falling" },
-        { "Rogue's lute (Arch)",             "Silver Dulcimer",  GenMode::Echo, "Arch",     "Dorian",           2, 90, "i IV i VII",   0.7f, 0.4f, 11, 5,  1, nullptr, 1.0, {4,4},
-          0, 0.0, 0.0f, 0, {}, false, 2, "Echo style, Arch" },
-        { "Dungeon music box (Valley)",      "Candlelit Calm",   GenMode::Echo, "Valley",   "Harmonic Minor",   4, 66, "i iv V i",     0.5f, 0.3f,  8, 77, 1, nullptr, 1.0, {4,4},
-          0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Valley" },
-        { "Moss-stair steps (Stepwise)",     "Haunted Upright",  GenMode::Echo, "Stepwise", "Natural Minor",    7, 84, "i VII VI VII", 0.6f, 0.3f, 10, 42, 1, nullptr, 1.0, {4,4},
-          0, 0.0, 0.0f, 0, {}, false, 2, "Echo style, Stepwise (scale steps)" },
-        { "Dragon vault leaps (Leaping)",    "Dragon's Breath",  GenMode::Echo, "Leaping",  "Phrygian Dominant",4, 76, "i II i VII",   0.6f, 0.5f, 10, 9,  1, nullptr, 1.0, {4,4},
-          0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Leaping" },
-        { "Waltz of the lost keep (3/4)",    "Mystery Celeste",  GenMode::Echo, "Zigzag",   "Natural Minor",    2, 96, "i VI VII i",   0.6f, 0.3f, 16, 31, 1, nullptr, 1.0, {3,4},
-          0, 0.0, 0.0f, 0, {}, false, 2, "Echo style, Zigzag in 3/4" },
-        { "Wandering shade (6/8)",           "Still Lake",       GenMode::Echo, "Wander",   "Celtic (Hexatonic)", 2, 84, "i VII i VI",   0.6f, 0.4f, 14, 15, 1, nullptr, 1.0, {6,8},
-          0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Wander in 6/8" },
+        { "Neutral ambient (from the file)", "Moonlight Keys", GenMode::Echo, "Neutral Ambient", "Major (Ionian)", 0, 92, "iii IV I ii iii I", 0.6f, 0.9f, 12, 11, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "the default: the file's key, tempo and chords" },
+        { "Distant grand, steady", "Distant Grand", GenMode::Echo, "Steady", "Major (Ionian)", 7, 88, "I V vi IV I V", 0.6f, 0.9f, 12, 18, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "Steady style" },
+        { "Piano in the next room", "Piano in the Next Room", GenMode::Echo, "Varied", "Mixolydian", 2, 90, "vi IV I V vi I", 0.6f, 0.9f, 12, 25, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "Varied style" },
+        { "Candlelit calm pad", "Candlelit Calm", GenMode::Echo, "Neutral Ambient", "Lydian", 5, 86, "I iii IV ii I V", 0.6f, 0.9f, 10, 32, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, false, 2, "soft relaxing pad" },
+        { "Haunted upright", "Haunted Upright", GenMode::Echo, "Sparse", "Natural Minor", 9, 84, "i VI III VII i VII", 0.6f, 0.9f, 10, 39, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "Sparse style, minor" },
+        { "Sunken cathedral", "Sunken Cathedral Piano", GenMode::Echo, "Neutral Ambient", "Dorian", 2, 96, "i iv VI III i VII", 0.6f, 0.9f, 12, 46, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "Dorian" },
+        { "Still lake", "Still Lake", GenMode::Echo, "Varied", "Major (Ionian)", 3, 94, "IV I V vi IV I", 0.6f, 0.9f, 12, 53, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, false, 2, "soft relaxing pad" },
+        { "Mystery celeste", "Mystery Celeste", GenMode::Echo, "Steady", "Major (Ionian)", 10, 100, "ii IV I vi ii I", 0.6f, 0.9f, 12, 60, 1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "Steady style" },
     };
 
     juce::String index;
@@ -896,7 +876,7 @@ int main (int argc, char** argv)
         ctx.scaleIndex = scaleByName (d.scale);
         ctx.bpm = d.bpm;
         ctx.sig = d.sig;
-        ctx.progression = Theory::parseProgression (d.progression);
+        ctx.progression = Theory::parseProgression (d.mode == GenMode::Echo ? Generator::phraseProgression (d.progression) : juce::String (d.progression));
         ctx.rootOctave = 4;
 
         GenParams gp;

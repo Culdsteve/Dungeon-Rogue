@@ -17,43 +17,46 @@ creating MIDI.
   - plugin codes `Rgue` / `Rgec` (Mobile `RgeM`), so it installs next to Arpventcha;
   - the user folder `Documents/Rogue Echo`;
   - the logo and subtitle "dungeon echo motifs".
-- Default theme: Ember Forge (torch-lit dungeon). The first loop is A minor at 80 bpm, i VI III VII.
+- Default theme: Ember Forge (torch-lit dungeon). The first loop is C major at 92 bpm, iii IV I ii iii I (the
+  NeutralAmbient8 file's own key, tempo and chords), with the Moonlight Keys sound.
 
 ## How Rogue Echo creates MIDI (the Echo mode)
 
-Every bar is cut into 16 equal steps (16th notes in 4/4):
+Modelled on `NeutralAmbient8_NNTranscription.mid` (in the repository root).
 
-| 16th steps | what plays |
+**What the file does:**
+- It is in C major and uses C, D, E, F, G and B, between C4 and G5. It lasts about 29 s.
+- It has 6 phrases of about 5 s each. Their low notes are E, F, C, D, E, C, which gives the chords iii IV I ii iii I.
+
+**Each phrase is 2 bars long**, one chord per phrase, on a grid of triplet 8ths (24 slots per phrase):
+
+| slots | what plays |
 |---|---|
-| 0, 2, 4, 6 | **4 consecutive different notes** (8th notes) |
-| 7, 10, 13, 16 | **note 3 echoes 4 times** |
-| 9, 12, 15, 18 | **note 4 echoes 4 times** |
+| 0–5 | **the chord's low note echoes fast** (about 5 times, loud), then holds long and soft |
+| 6–17 | **the 5th of the key echoes**: fast at first, then slowing, ending on a long note |
+| all through | **soft upper notes** (the octave, the 9th, sometimes the 7th): held or sprinkled, quieter |
+| 18–23 | the phrase rings out: a short pause before the next chord |
 
-- **The echoes keep the volume of the notes they repeat.** They come a dotted 8th (3 sixteenths) apart, like a
-  tape echo.
-- **The 4th echo plays over the start of the next bar's new notes** (steps 16 and 18 are the next bar's steps
-  0 and 2). The last bar's 4th echo wraps to the start of the loop, so the loop is seamless.
-- An echo that falls on the same pitch at the same moment as a new note merges into it.
-- The same style repeats in every remaining bar, following the chord of that bar. The notes come from the
-  bar's chord (two octaves of chord tones); the Stepwise style uses scale steps instead.
-- Styles (the shape of the 4 notes):
+- The six phrase shapes are taken from the file. They are quantized and cleaned of transcription glitches, and
+  keep the file's velocities, so nothing is random except a ±3 velocity variation.
+- Styles:
 
-  | Style | Shape |
+  | Style | What it does |
   |---|---|
-  | Rising | up |
-  | Falling | down |
-  | Arch | low, high, highest, middle |
-  | Valley | high, low, lowest, middle |
-  | Stepwise | 4 scale steps up |
-  | Leaping | wide jumps |
-  | Zigzag | up/down zigzag |
-  | Wander | a random shape, the same in every bar |
+  | Neutral Ambient | the file's 6 phrase shapes in the file's order |
+  | Steady | repeats its clearest phrase |
+  | Varied | mixes the shapes, never the same twice in a row |
+  | Sparse | no soft sprinkles, fewer echoes of the 5th |
 
-- The dice does not randomise velocities or gates in Echo mode.
-- **Loops are about 30 seconds long:** bars = round(30 s × bpm / 60 / beats per bar), 1–16. The dice sets
-  Length that way, and keeps Speed 1×, Rest 0 and Note length Free so the pattern stays exact.
-- Density sets how legato the notes are. Range sets how many octaves the chord pool spans.
-- Song sections do not drop notes from the pattern.
+- **Density** sets how long the held notes ring. **Range** sets how many soft upper notes play.
+- Progressions are written one chord per phrase; each chord is held for 2 bars, so the piano roll shows it
+  twice.
+- **Loops are about 30 seconds long**, in whole 2-bar phrases: bars = 2 × round(30 s ÷ phrase length), 2–16.
+- **The dice in Echo mode:**
+  - key: any;
+  - scale: mostly major (Major, Mixolydian, Lydian), sometimes minor (Natural Minor, Dorian);
+  - tempo: 84–100 bpm, in 4/4;
+  - progression: one of the 6-chord phrase progressions.
 - The dice always picks Echo. Arpeggio, Motif, Theme, Groove and Phrase stay in the mode drop-down.
 
 ## Sounds
@@ -70,10 +73,12 @@ Every bar is cut into 16 equal steps (16th notes in 4/4):
 
 ## Web version
 
-- A phone-friendly web page with the same generator.
+- A phone-friendly web page with the same generator (`RogueEcho/web/index.html`).
 - About 40 sounds: the pads, the piano and keys, and a few others.
 - A dark hall reverb and the tape echo.
-- Save MIDI, and Save MP3 (renders one loop offline and encodes it with lamejs).
+- Save MIDI and Save MP3.
+  - MIDI is saved inside a .zip, because claude.ai pages cannot offer .mid downloads.
+  - MP3 renders one loop offline and encodes it with lamejs.
 
 ## Downloads
 
@@ -91,11 +96,9 @@ Every bar is cut into 16 equal steps (16th notes in 4/4):
 ## Self-tests
 
 - Every style, in 4/4, 3/4 and 6/8 and in several scales:
-  - every bar's 4 new notes are all different;
-  - notes 3 and 4 echo 4 times, at 16ths 7/9, 10/12, 13/15 and 16/18;
-  - the first 3 echoes keep the same velocity;
-  - the 4th echo plays at the start of the next bar;
-  - every note lies inside the loop.
+  - every 2-bar phrase has the chord's low note echoing in its first 6 slots;
+  - then the 5th echoes at least 3 times (2 in Sparse);
+  - every note is in the key and inside the loop.
 - The generator is deterministic for a seed.
-- Loops land within one bar of 30 seconds.
+- Loops are whole phrases, within one bar of 30 seconds.
 - The dice always picks Echo.
