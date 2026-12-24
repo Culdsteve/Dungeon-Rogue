@@ -1,0 +1,13 @@
+build/
+build-*/
+cmake-build-*/
+.vs/
+.vscode/
+*.user
+dist/
+Rogue Echo-Windows-x64.zip
+.DS_Store
+packaging/android/Builds/
+packaging/android/JuceLibraryCode/
+packaging/android/JUCE
+packaging/android/Rogue Echo.jucer

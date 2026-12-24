@@ -1,0 +1,213 @@
+name: Rogue Echo - build & release (Windows + macOS Mobile + Android)
+
+on:
+  push:
+    branches: [ main, master, 'claude/**' ]
+    paths: [ 'RogueEcho/**', '!RogueEcho/**.md', '.github/workflows/rogue-echo.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rogue-echo-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: RogueEcho
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (MSVC x64, newest installed Visual Studio)
+        run: cmake -S . -B build -A x64 -DARPV_BUILD_RENDER_TOOL=ON
+
+      - name: Build VST3 + Standalone + render tool
+        run: cmake --build build --config Release --parallel
+
+      - name: Engine self-test
+        run: build\RogueEchoRender_artefacts\Release\RogueEchoRender.exe --selftest
+
+      # Audio examples are rendered here with the real engine and attached to the release
+      # (they are not kept in the repository).
+      - name: Render audio examples
+        run: build\RogueEchoRender_artefacts\Release\RogueEchoRender.exe demos
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "dist/Rogue Echo"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item "build/RogueEcho_artefacts/Release/Standalone/Rogue Echo.exe" $out/
+          Copy-Item -Recurse "build/RogueEcho_artefacts/Release/VST3/Rogue Echo.vst3" $out/
+          Copy-Item packaging/README-Windows.txt $out/README.txt
+          Copy-Item PROMPT.md $out/
+          Compress-Archive -Path "$out/*" -DestinationPath RogueEcho-Windows-x64.zip -Force
+
+      # The zip is published as a release asset below; no workflow artifact is stored
+      # (artifact storage has a quota on private repositories).
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rogue-echo-1.0.${{ github.run_number }}
+          name: Rogue Echo 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          body: |
+            **Rogue Echo** — a dungeon echo-motif generator (VST3 instrument + app), built on the Arpventcha engine.
+            Every bar plays **4 different notes, then the last two echo at the same volume, then a short pause** —
+            and the pattern repeats in every bar, following the chords. Each roll of the dice makes a loop of about
+            **30 seconds**. Styles: Rising, Falling, Arch, Valley, Stepwise, Leaping, Zigzag, Wander.
+            **Windows:** `RogueEcho-Windows-x64.zip` (Standalone `Rogue Echo.exe` + `Rogue Echo.vst3`).
+            **Mac, big-button mobile layout (StudioPort / iPhone / iPad):** `RogueEcho-Mobile-macOS.zip` (Rogue Echo Mobile VST3 + AU + app).
+            **Android:** `RogueEcho-Android.apk` (Android 7.0+; allow "install unknown apps" once).
+            **Audio examples:** the `.mp3` files below were rendered by this build (MIDI alongside).
+            The Mac and Android files are added a few minutes after the Windows files.
+            Built from ${{ github.sha }}.
+          files: |
+            RogueEcho/RogueEcho-Windows-x64.zip
+            RogueEcho/demos/*.mp3
+            RogueEcho/demos/*.mid
+
+  # Universal (Apple silicon + Intel) app, VST3 and Audio Unit, added to the same release.
+  # (macos-14 resolves to an unavailable runner configuration on this account; macos-15 works.)
+  macos:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: rogue-echo-1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Universal arm64 + x86_64)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DARPV_BUILD_RENDER_TOOL=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build app + VST3 + AU + render tool
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Check architectures
+        run: |
+          A="build/RogueEchoMobile_artefacts/Release"
+          lipo -info "$A/VST3/Rogue Echo Mobile.vst3/Contents/MacOS/Rogue Echo Mobile"
+          lipo -info "$A/AU/Rogue Echo Mobile.component/Contents/MacOS/Rogue Echo Mobile"
+
+      - name: No macOS-only symbols (remote hosts load the plugin on iPhone / iPad)
+        run: |
+          set -e
+          for bin in "build/RogueEchoMobile_artefacts/Release/VST3/Rogue Echo Mobile.vst3/Contents/MacOS/Rogue Echo Mobile"; do
+            for arch in arm64 x86_64; do
+              nm -u -arch $arch "$bin" > undefined.txt
+              echo "$bin ($arch): $(wc -l < undefined.txt) undefined symbols"
+              if grep -E "AUGenericView|_MusicDeviceMIDIEvent|_MusicDeviceSysEx" undefined.txt; then
+                echo "::error::$bin links macOS-only Audio Unit hosting symbols"; exit 1
+              fi
+            done
+          done
+          grep -E "OBJC_CLASS|AudioComponent|AudioUnit" undefined.txt | sort | head -80 || true
+
+      - name: Engine self-test
+        run: build/RogueEchoRender_artefacts/Release/RogueEchoRender --selftest
+
+      - name: Ad-hoc sign and package
+        run: |
+          M=build/RogueEchoMobile_artefacts/Release
+          mob="dist/mobile/Rogue Echo Mobile"
+          mkdir -p "$mob"
+          cp -R "$M/VST3/Rogue Echo Mobile.vst3" "$M/AU/Rogue Echo Mobile.component" "$M/Standalone/Rogue Echo Mobile.app" "$mob/"
+          for b in "$mob/Rogue Echo Mobile.vst3" "$mob/Rogue Echo Mobile.component" "$mob/Rogue Echo Mobile.app"; do
+            codesign --force --deep --sign - "$b"
+            codesign --verify --deep --strict "$b"
+          done
+          cp packaging/README-macOS-Mobile.txt "$mob/README.txt"
+          cp PROMPT.md "$mob/"
+          (cd dist/mobile && ditto -c -k --sequesterRsrc --keepParent "Rogue Echo Mobile" ../../RogueEcho-Mobile-macOS.zip)
+          ls -la RogueEcho-Mobile-macOS.zip
+          cp RogueEcho-Mobile-macOS.zip "RogueEcho-Mobile-macOS-$TAG.zip"   # versioned copy: a link that can only be this build
+
+      - name: Validate the Audio Unit (auval)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "dist/mobile/Rogue Echo Mobile/Rogue Echo Mobile.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a | grep -i rgue || true
+          auval -strict -v aumu RgeM Rgue
+
+      - name: Add to the release
+        run: |
+          for i in $(seq 1 80); do gh release view "$TAG" > /dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" RogueEcho-Mobile-macOS.zip "RogueEcho-Mobile-macOS-$TAG.zip" --clobber
+
+  # Android phones and tablets: the standalone app in its mobile layout, built through the Projucer
+  # (JUCE's CMake API cannot make Android apps). Added to the same release.
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: rogue-echo-1.0.${{ github.run_number }}
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: JUCE 8.0.4 and the Projucer
+        run: |
+          git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git packaging/android/JUCE
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev \
+               libxinerama-dev libxcursor-dev libxcomposite-dev libcurl4-openssl-dev libasound2-dev libgtk-3-dev
+          cmake -S packaging/android/JUCE -B projucer-build -G Ninja -DJUCE_BUILD_EXTRAS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build projucer-build --target Projucer
+
+      - name: Android SDK pieces (NDK and CMake the Projucer project asks for)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.2.11394342" "cmake;3.22.1" "platforms;android-34" > /dev/null
+
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.ROGUE_ECHO_ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ROGUE_ECHO_ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$HOME/rogueecho.keystore"
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            # no stored key: sign with a fresh one (install over an older build by uninstalling it first)
+            P=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$HOME/rogueecho.keystore" -storetype JKS -storepass "$P" -keypass "$P" \
+                    -alias rogueecho -keyalg RSA -keysize 2048 -validity 12000 -dname "CN=Rogue Echo, O=Rogue Echo"
+            echo "::add-mask::$P"
+            echo "KS_PASS=$P" >> "$GITHUB_ENV"
+            echo "::warning::ROGUE_ECHO_ANDROID_KEYSTORE_B64 / _PASS secrets not set - signed with a one-off key"
+          fi
+
+      - name: Generate the Android Studio project
+        run: |
+          python3 packaging/android/make_jucer.py "$VERSION" "$HOME/rogueecho.keystore" "$KS_PASS" rogueecho "$KS_PASS"
+          projucer-build/extras/Projucer/Projucer_artefacts/Release/Projucer --resave packaging/android/RogueEcho.jucer
+          echo "sdk.dir=$ANDROID_HOME" > packaging/android/Builds/Android/local.properties
+
+      - name: Build the APK (arm64-v8a + armeabi-v7a)
+        working-directory: RogueEcho/packaging/android/Builds/Android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease_Release --no-daemon --console=plain
+          APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          echo "$APK"; ls -la "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/RogueEcho/RogueEcho-Android.apk"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$GITHUB_WORKSPACE/RogueEcho/RogueEcho-Android.apk" | head -3
+
+      - name: Add to the release
+        run: |
+          # the Windows job creates the release; wait for it (up to 40 minutes)
+          for i in $(seq 1 80); do gh release view "$TAG" > /dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" RogueEcho-Android.apk --clobber

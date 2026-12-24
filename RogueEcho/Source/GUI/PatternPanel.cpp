@@ -1,0 +1,325 @@
+#include "PatternPanel.h"
+
+namespace arp
+{
+static const Theme& th (juce::Component& c)
+{
+    if (auto* lf = dynamic_cast<FantasyLookAndFeel*> (&c.getLookAndFeel())) return lf->theme();
+    return Themes::all().front();
+}
+
+void PatternPanel::LibModel::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool sel)
+{
+    if (row < 0 || row >= (int) o.proc.library.size()) return;
+    const auto& t = th (o);
+    const auto& c = o.proc.library[(size_t) row];
+    if (sel) { g.setColour (t.accent.withAlpha (0.55f)); g.fillRoundedRectangle (1, 1, (float) w - 2, (float) h - 2, 4); }
+    g.setColour (t.text);
+    const float b = o.mobile ? boostOf (o) : 1.0f;
+    const int infoW = juce::jmin (w / 2, juce::roundToInt (210 * b));
+    g.setFont (juce::Font (juce::FontOptions (14.0f * b, juce::Font::bold)));
+    g.drawText (juce::String (row + 1) + ".  " + c.name, 8, 0, w - infoW, h, juce::Justification::centredLeft);
+    g.setColour (t.textDim);
+    g.setFont (juce::Font (juce::FontOptions (12.0f * b)));
+    g.drawFittedText (Theory::keyNames()[c.key] + " " + c.scale().name + "  " + juce::String ((int) c.bpm) + " bpm  "
+                      + juce::String (c.numBars()) + " bars", w - infoW, 0, infoW - 5, h, juce::Justification::centredRight, 1, 0.7f);
+}
+
+void PatternPanel::LibModel::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
+{
+    if (row >= 0 && row < (int) o.proc.library.size()) o.proc.commitClip (o.proc.library[(size_t) row]);
+}
+
+void PatternPanel::ChainModel::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool sel)
+{
+    if (row < 0 || row >= (int) o.proc.chain.size()) return;
+    const auto& t = th (o);
+    const auto& e = o.proc.chain[(size_t) row];
+    if (sel) { g.setColour (t.accent.withAlpha (0.55f)); g.fillRoundedRectangle (1, 1, (float) w - 2, (float) h - 2, 4); }
+    juce::String name = (e.clipIndex >= 0 && e.clipIndex < (int) o.proc.library.size()) ? o.proc.library[(size_t) e.clipIndex].name : "(missing clip)";
+    g.setColour (t.text);
+    g.setFont (juce::Font (juce::FontOptions (14.0f * (o.mobile ? boostOf (o) : 1.0f), row == 0 ? juce::Font::bold : juce::Font::plain)));
+    g.drawText (juce::String (row + 1) + ".  " + name + (row == 0 ? "   [master key/scale/bpm]" : ""), 8, 0, w - 60, h, juce::Justification::centredLeft);
+    g.setColour (t.accent2);
+    g.drawText ("x" + juce::String (e.repeats), w - 55, 0, 50, h, juce::Justification::centredRight);
+}
+
+PatternPanel::PatternPanel (RogueEchoProcessor& p) : proc (p)
+{
+    for (auto* l : { &libList, &chainList })
+    {
+        l->setRowHeight (24);
+        l->setMultipleSelectionEnabled (true);
+        l->setColour (juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
+        addAndMakeVisible (*l);
+    }
+    chainList.setMultipleSelectionEnabled (false);
+    for (auto* b : { &saveClip, &loadClip, &deleteClip, &selectBtn, &selectAll, &addToChain, &up, &down, &remove, &repPlus, &repMinus, &clearChain, &build,
+                     &addSeq, &exportMidi, &exportMp3, &exportWav })
+        addAndMakeVisible (*b);
+    addAndMakeVisible (chainPlay);
+    addAndMakeVisible (chainStop);
+    addAndMakeVisible (exportLabel);
+    exportLabel.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    exportLabel.setJustificationType (juce::Justification::centredRight);
+    chainPlay.setClickingTogglesState (false);
+    addSeq.setTooltip ("Save the current sequencer clip to the library and add it to the end of the chain");
+    addSeq.onClick = [this]
+    {
+        proc.addSequencerToChain();
+        refresh();
+        status ("Added \"" + proc.getClip().name + "\" to the chain (part " + juce::String (proc.chain.size()) + ")");
+    };
+    chainPlay.onClick = [this]
+    {
+        if (proc.playChain()) status ("Playing the chain: \"" + proc.chainClip().name + "\"");
+        else status ("Add clips to the chain first");
+        refresh();
+    };
+    chainStop.onClick = [this] { proc.stopChain(); refresh(); status ("Chain stopped - back to the sequencer clip"); };
+    exportMidi.setTooltip ("Export the chain as MIDI (baked: chords, strum, octave, export key / octave)");
+    exportMp3.setTooltip ("Render the chain to MP3 (instrument, FX and Mixer)");
+    exportWav.setTooltip ("Render the chain to WAV (instrument, FX and Mixer)");
+    exportMidi.onClick = [this] { exportChain ("mid"); };
+    exportMp3.onClick = [this] { exportChain ("mp3"); };
+    exportWav.onClick = [this] { exportChain ("wav"); };
+    build.setToggleState (true, juce::dontSendNotification);
+    selectBtn.setTooltip ("Toggle selection of the highlighted clip (multi-select)");
+
+    keyBox.addItemList (Theory::keyNames(), 1);
+    for (int i = 0; i < (int) Theory::scales().size(); ++i) scaleBox.addItem (Theory::scales()[(size_t) i].name, i + 1);
+    progBox.setEditableText (true);
+    progBox.addItemList (Theory::progressionPresets(), 1);
+    bpm.setSliderStyle (juce::Slider::IncDecButtons);
+    bpm.setRange (30, 240, 1);
+    bpm.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 50, 22);
+    for (auto* c : { (juce::Component*) &keyBox, (juce::Component*) &scaleBox, (juce::Component*) &progBox, (juce::Component*) &bpm, (juce::Component*) &chainInfo })
+        addAndMakeVisible (*c);
+    chainInfo.setJustificationType (juce::Justification::centredLeft);
+    chainInfo.setFont (juce::Font (juce::FontOptions (13.0f)));
+
+    saveClip.onClick = [this] { proc.saveClipToLibrary(); refresh(); if (onStatus) onStatus ("Saved \"" + proc.getClip().name + "\" to the library"); };
+    loadClip.onClick = [this]
+    {
+        const int r = libList.getSelectedRow();
+        if (r >= 0 && r < (int) proc.library.size()) proc.commitClip (proc.library[(size_t) r]);
+    };
+    deleteClip.onClick = [this]
+    {
+        auto sel = libList.getSelectedRows();
+        for (int i = sel.size() - 1; i >= 0; --i)
+        {
+            const int idx = sel[i];
+            if (idx < 0 || idx >= (int) proc.library.size()) continue;
+            proc.library.erase (proc.library.begin() + idx);
+            proc.chain.erase (std::remove_if (proc.chain.begin(), proc.chain.end(), [idx] (const ChainEntry& e) { return e.clipIndex == idx; }), proc.chain.end());
+            for (auto& e : proc.chain) if (e.clipIndex > idx) --e.clipIndex;
+        }
+        libList.deselectAllRows();
+        refresh();
+    };
+    selectBtn.onClick = [this]
+    {
+        const int r = juce::jmax (0, libList.getLastRowSelected());
+        if (libList.isRowSelected (r)) libList.deselectRow (r);
+        else libList.selectRow (r, false, false);
+    };
+    selectAll.onClick = [this] { libList.selectRangeOfRows (0, (int) proc.library.size() - 1); };
+    addToChain.onClick = [this]
+    {
+        auto sel = libList.getSelectedRows();
+        for (int i = 0; i < sel.size(); ++i) proc.chain.push_back ({ sel[i], 1 });
+        refresh();
+    };
+    up.onClick = [this]
+    {
+        const int r = chainList.getSelectedRow();
+        if (r > 0) { std::swap (proc.chain[(size_t) r], proc.chain[(size_t) r - 1]); chainList.selectRow (r - 1); refresh(); }
+    };
+    down.onClick = [this]
+    {
+        const int r = chainList.getSelectedRow();
+        if (r >= 0 && r + 1 < (int) proc.chain.size()) { std::swap (proc.chain[(size_t) r], proc.chain[(size_t) r + 1]); chainList.selectRow (r + 1); refresh(); }
+    };
+    remove.onClick = [this]
+    {
+        const int r = chainList.getSelectedRow();
+        if (r >= 0 && r < (int) proc.chain.size()) { proc.chain.erase (proc.chain.begin() + r); refresh(); }
+    };
+    repPlus.onClick = [this] { const int r = chainList.getSelectedRow(); if (r >= 0 && r < (int) proc.chain.size()) { proc.chain[(size_t) r].repeats = juce::jmin (16, proc.chain[(size_t) r].repeats + 1); refresh(); } };
+    repMinus.onClick = [this] { const int r = chainList.getSelectedRow(); if (r >= 0 && r < (int) proc.chain.size()) { proc.chain[(size_t) r].repeats = juce::jmax (1, proc.chain[(size_t) r].repeats - 1); refresh(); } };
+    clearChain.onClick = [this] { proc.chain.clear(); refresh(); };
+    build.onClick = [this]
+    {
+        if (proc.chain.empty()) { if (onStatus) onStatus ("Add clips to the chain first"); return; }
+        proc.buildChainIntoSequencer();
+        if (onStatus) onStatus ("Chain built: \"" + proc.getClip().name + "\"  (" + juce::String (proc.getClip().numBars()) + " bars)");
+    };
+
+    keyBox.onChange = [this] { applyChainContext(); };
+    scaleBox.onChange = [this] { applyChainContext(); };
+    progBox.onChange = [this] { applyChainContext(); };
+    bpm.onValueChange = [this] { applyChainContext(); };
+
+    proc.addChangeListener (this);
+    refresh();
+}
+
+PatternPanel::~PatternPanel() { proc.removeChangeListener (this); }
+
+void PatternPanel::exportChain (const juce::String& ext)
+{
+    const auto c = proc.chainClip();
+    if (c.notes.empty()) { status ("Add clips to the chain first"); return; }
+    // Save As with the automatic name filled in; saving stops the music
+    proc.setPlaying (false);
+    proc.panic();
+    juce::Component::SafePointer<PatternPanel> safe (this);
+    SaveFolder::saveAs (chooser, this, mobile, "Save pattern chain",
+        ClipIO::safeFileName (proc.exportBaseName (c)) + "." + ext,
+        [safe, ext, c] (const juce::File& f) -> juce::Array<juce::File>
+        {
+            if (safe == nullptr) return {};
+            safe->status ("Exporting " + f.getFileName() + "...");
+            const bool ok = ext == "mid" ? safe->proc.exportClipMidi (c, f) : safe->proc.exportClipAudio (c, f, 1, 5.0);
+            return ok ? juce::Array<juce::File> { f } : juce::Array<juce::File>();
+        },
+        [safe] (const juce::String& msg) { if (safe != nullptr) safe->status (msg); });
+}
+
+void PatternPanel::applyChainContext()
+{
+    if (proc.chain.empty()) return;
+    const int idx = proc.chain.front().clipIndex;
+    if (idx < 0 || idx >= (int) proc.library.size()) return;
+    auto& first = proc.library[(size_t) idx];
+    if (keyBox.getSelectedId() > 0 && scaleBox.getSelectedId() > 0)
+        Transforms::conformTo (first, keyBox.getSelectedId() - 1, scaleBox.getSelectedId() - 1);
+    first.bpm = bpm.getValue();
+    if (progBox.getText().isNotEmpty()) first.progression = Theory::parseProgression (progBox.getText());
+    chainList.repaint();
+    libList.repaint();
+}
+
+void PatternPanel::refresh()
+{
+    libList.updateContent();
+    chainList.updateContent();
+    libList.repaint();
+    chainList.repaint();
+    chainPlay.setToggleState (proc.isChainPlaying(), juce::dontSendNotification);
+    for (auto* b : { &exportMidi, &exportMp3, &exportWav, &build }) b->setEnabled (! proc.chain.empty());
+    chainPlay.setEnabled (! proc.chain.empty());
+    const bool has = ! proc.chain.empty() && proc.chain.front().clipIndex < (int) proc.library.size();
+    for (auto* c : { (juce::Component*) &keyBox, (juce::Component*) &scaleBox, (juce::Component*) &progBox, (juce::Component*) &bpm })
+        c->setEnabled (has);
+    if (has)
+    {
+        const auto& f = proc.library[(size_t) proc.chain.front().clipIndex];
+        keyBox.setSelectedId (f.key + 1, juce::dontSendNotification);
+        scaleBox.setSelectedId (f.scaleIndex + 1, juce::dontSendNotification);
+        bpm.setValue (f.bpm, juce::dontSendNotification);
+        progBox.setText (Theory::progressionToText (f.progression, f.scale()), juce::dontSendNotification);
+        double beats = 0;
+        for (auto& e : proc.chain)
+            if (e.clipIndex < (int) proc.library.size()) beats += proc.library[(size_t) e.clipIndex].lengthBeats * e.repeats;
+        chainInfo.setText ("Chain: " + juce::String (proc.chain.size()) + " parts, " + juce::String (beats / f.beatsPerBar(), 1)
+                           + " bars. All parts follow the first clip's key, scale and BPM.", juce::dontSendNotification);
+    }
+    else chainInfo.setText ("Click \"+ Add Sequencer to Chain\", or save clips, select them and add them.", juce::dontSendNotification);
+}
+
+void PatternPanel::paint (juce::Graphics& g)
+{
+    const auto& t = th (*this);
+    const float b = mobile ? boostOf (*this) : 1.0f;
+    drawSection (g, libArea, "Clip library (recordings & saved clips)", t, b);
+    drawSection (g, chainArea, "Pattern chain", t, b);
+    drawSection (g, ctxArea, "Chain key / scale / bpm / progression", t, b);
+}
+
+int PatternPanel::mobileHeight (int width)
+{
+    const auto old = getBounds();
+    setBounds (old.withWidth (width));
+    const int h = layoutMobile (false);
+    setBounds (old);
+    return h;
+}
+
+int PatternPanel::layoutMobile (bool apply)
+{
+    const float bf = boostOf (*this);
+    const int b = juce::roundToInt (bf * 10), rowH = juce::roundToInt (40 * bf), gap = 8, title = juce::roundToInt (26 * bf);
+    const int listH = juce::roundToInt (5.5f * 30 * bf);
+    if (apply) { libList.setRowHeight (juce::roundToInt (30 * bf)); chainList.setRowHeight (juce::roundToInt (30 * bf)); }
+    auto r = getLocalBounds().reduced (6);
+    int y = r.getY();
+    auto section = [&] (juce::Rectangle<int>& areaOut, std::vector<FlowItem> items)
+    {
+        const int h = layoutFlow (juce::Rectangle<int> (r.getX() + 10, y + title, r.getWidth() - 20, 10000), items, rowH, gap, apply);
+        if (apply) areaOut = { r.getX(), y, r.getWidth(), h + title + 12 };
+        y += h + title + 12 + gap * 2;
+    };
+    const float listRows = (float) listH / (float) rowH;
+    section (libArea, { { &libList, 30 * b, nullptr, listRows, true },
+                        { &saveClip, 20 * b, nullptr, 1, true }, { &loadClip, 20 * b }, { &deleteClip, 12 * b },
+                        { &selectBtn, 12 * b, nullptr, 1, true }, { &selectAll, 14 * b }, { &addToChain, 20 * b } });
+    section (chainArea, { { &chainPlay, 8 * b, nullptr, 1, true }, { &chainStop, 8 * b }, { &addSeq, 28 * b },
+                          { &chainList, 30 * b, nullptr, listRows, true },
+                          { &up, 9 * b, nullptr, 1, true }, { &down, 10 * b }, { &remove, 12 * b }, { &repPlus, 12 * b }, { &repMinus, 12 * b },
+                          { &clearChain, 10 * b, nullptr, 1, true }, { &build, 16 * b },
+                          { &exportLabel, 16 * b, nullptr, 1, true }, { &exportMidi, 9 * b }, { &exportMp3, 9 * b }, { &exportWav, 9 * b } });
+    section (ctxArea, { { &keyBox, 10 * b, nullptr, 1, true }, { &scaleBox, 20 * b }, { &bpm, 16 * b, nullptr, 1, true }, { &progBox, 20 * b },
+                        { &chainInfo, 30 * b, nullptr, 2, true } });
+    return y - gap * 2 + 6;
+}
+
+void PatternPanel::resized()
+{
+    if (mobile) { layoutMobile (true); return; }
+    libList.setRowHeight (24);
+    chainList.setRowHeight (24);
+    auto r = getLocalBounds().reduced (6);
+    libArea = r.removeFromLeft (r.getWidth() * 45 / 100);
+    r.removeFromLeft (6);
+    ctxArea = r.removeFromRight (300);
+    r.removeFromRight (6);
+    chainArea = r;
+
+    {
+        auto a = libArea.reduced (8).withTrimmedTop (16);
+        auto btns = a.removeFromBottom (30);
+        const int bw = btns.getWidth() / 6;
+        for (auto* b : { &saveClip, &loadClip, &deleteClip, &selectBtn, &selectAll, &addToChain })
+            b->setBounds (btns.removeFromLeft (bw).reduced (2, 1));
+        libList.setBounds (a.withTrimmedBottom (4));
+    }
+    {
+        auto a = chainArea.reduced (8).withTrimmedTop (16);
+        auto top = a.removeFromTop (30);
+        chainPlay.setBounds (top.removeFromLeft (38).reduced (2, 1));
+        chainStop.setBounds (top.removeFromLeft (38).reduced (2, 1));
+        top.removeFromLeft (4);
+        addSeq.setBounds (top.removeFromLeft (190).reduced (2, 1));
+        exportWav.setBounds (top.removeFromRight (52).reduced (2, 1));
+        exportMp3.setBounds (top.removeFromRight (52).reduced (2, 1));
+        exportMidi.setBounds (top.removeFromRight (52).reduced (2, 1));
+        exportLabel.setBounds (top.removeFromRight (100));
+        a.removeFromTop (4);
+        auto btns = a.removeFromBottom (30);
+        const int bw = btns.getWidth() / 8;
+        for (auto* b : { &up, &down, &remove, &repPlus, &repMinus, &clearChain })
+            b->setBounds (btns.removeFromLeft (bw).reduced (2, 1));
+        build.setBounds (btns.reduced (2, 1));
+        chainList.setBounds (a.withTrimmedBottom (4));
+    }
+    {
+        auto a = ctxArea.reduced (10).withTrimmedTop (16);
+        auto row = [&a] () { auto x = a.removeFromTop (28); a.removeFromTop (4); return x; };
+        auto r1 = row(); keyBox.setBounds (r1.removeFromLeft (70)); r1.removeFromLeft (4); scaleBox.setBounds (r1);
+        auto r2 = row(); bpm.setBounds (r2.removeFromLeft (130)); r2.removeFromLeft (4); progBox.setBounds (r2);
+        chainInfo.setBounds (a);
+    }
+}
+} // namespace arp

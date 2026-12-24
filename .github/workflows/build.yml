@@ -4,7 +4,9 @@ on:
   push:
     branches: [ "**" ]
     tags: [ "v*" ]
+    paths-ignore: [ "RogueEcho/**", ".github/workflows/rogue-echo.yml" ]   # Rogue Echo has its own workflow
   pull_request:
+    paths-ignore: [ "RogueEcho/**", ".github/workflows/rogue-echo.yml" ]
   workflow_dispatch:
 
 permissions:
