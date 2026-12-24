@@ -54,3 +54,5 @@ QUICK START
 
 USER FILES
   ~/Documents/Rogue Echo/  (Presets, Synth Presets, Instrument Templates, FX Templates, Exports, Batch)
+
+- MIDI + MP3 button: one Save writes both files side by side with the same name (web: one .zip with both inside).

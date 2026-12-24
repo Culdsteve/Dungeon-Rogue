@@ -38,3 +38,5 @@ Everything else works like Arpventcha 1.9:
 - desktop and mobile layouts.
 
 [PROMPT.md](PROMPT.md) has the full specification.
+
+- MIDI + MP3 button: one Save writes both files side by side with the same name (web: one .zip with both inside).

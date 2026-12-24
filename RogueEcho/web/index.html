@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rogue Echo</title>
-<meta name="claude:search" content="Rogue Echo is an ambient echo-motif MIDI generator that runs in the browser. Roll the dice to make a loop of about 30 seconds of 2-bar phrases where a low note and the fifth echo under soft held upper notes, modelled on a neutral ambient MIDI. Play it with dozens of soft pads and distant piano sounds, see it on a torch-lit piano roll, and save it as MIDI or MP3. A mobile-friendly arpeggiator and melody generator.">
+<meta name="claude:search" content="Rogue Echo is an ambient echo-motif MIDI generator that runs in the browser. Roll the dice to make a loop of about 30 seconds of 2-bar phrases where a low note and the fifth echo under soft held upper notes, modelled on a neutral ambient MIDI. Play it with dozens of soft pads and distant piano sounds, see it on a torch-lit piano roll, and save it as MIDI, MP3 or both together. A mobile-friendly arpeggiator and melody generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -20,14 +20,14 @@ h1{font:700 clamp(32px,7vw,48px)/1.05 Cinzel,serif;margin:0;color:var(--ember2);
 #meta{color:var(--dim);font-size:15px;text-align:right}
 .roll{position:relative;background:#120b08;border:2px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 0 40px rgba(0,0,0,.7),0 8px 30px rgba(0,0,0,.5)}
 canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
-.transport{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}
+.transport{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
 button,select,input{font:inherit;color:var(--ink)}
 button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(#3a2519,#271810);font-weight:700;font-size:19px;cursor:pointer;touch-action:manipulation}
 button:active{transform:translateY(1px)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ember2);outline-offset:2px}
 #play.on{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
 #dice{background:linear-gradient(#ff9a4d,#d9551a);color:#1b0d05;border-color:#ffb347;font-family:Cinzel,serif;font-size:20px}
-#save,#mp3{background:linear-gradient(#4a2e1f,#33201a)}
+#save,#mp3,#both{background:linear-gradient(#4a2e1f,#33201a)}
 button:disabled{opacity:.55}
 .ico{display:inline-block;vertical-align:-3px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -50,7 +50,7 @@ p.note{color:var(--dim);margin:6px 0 0;font-size:15px}
 #msg{min-height:1.4em;color:var(--ember2);font-weight:700;margin:4px 0 10px}
 h2{font:700 22px/1.1 Cinzel,serif;color:var(--ember2);margin:22px 0 10px}
 a{color:var(--ember2)}
-@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice{grid-column:1/-1}#name,#meta{text-align:left}header{align-items:flex-start}}
+@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice,#both{grid-column:1/-1}#name,#meta{text-align:left}header{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 </head>
@@ -69,6 +69,7 @@ a{color:var(--ember2)}
   <button id="dice">Roll the dice</button>
   <button id="save">Save MIDI</button>
   <button id="mp3">Save MP3</button>
+  <button id="both">Save MIDI + MP3</button>
 </div>
 <div id="msg" role="status"></div>
 
@@ -500,16 +501,21 @@ let dl = null;
 window.claude?.use?.("downloads").then(d => { dl = d; }).catch(() => {});
 /* The page may not offer .mid files directly, so the MIDI goes inside a .zip (stored, no compression). */
 function crc32(b){ let c, crc = -1; for (let i = 0; i < b.length; i++){ c = (crc ^ b[i]) & 255; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ -1) >>> 0; }
-function zipOne(name, data){
-  const nm = new TextEncoder().encode(name), crc = crc32(data), n = data.length;
+function zipFiles(files){                 // [{ name, data: Uint8Array }] -> a .zip Blob (stored, no compression)
   const u16 = v => [v & 255, v >> 8 & 255], u32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24 & 255];
   const d = new Date(), dt = u16((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = u16(((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
-  const local = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...dt, ...dd, ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)];
-  const central = [...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...dt, ...dd, ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(0)];
-  const cdOff = local.length + nm.length + n, cdLen = central.length + nm.length;
-  const end = [...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(1), ...u16(1), ...u32(cdLen), ...u32(cdOff), ...u16(0)];
-  return new Blob([new Uint8Array(local), nm, data, new Uint8Array(central), nm, new Uint8Array(end)], { type: "application/zip" });
+  const parts = [], central = []; let off = 0;
+  for (const f of files){
+    const nm = new TextEncoder().encode(f.name), crc = crc32(f.data), n = f.data.length;
+    const local = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...dt, ...dd, ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)]);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...dt, ...dd, ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    parts.push(local, nm, f.data); off += local.length + nm.length + n;
+  }
+  const cdLen = central.reduce((t, x) => t + x.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdLen), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...central, end], { type: "application/zip" });
 }
+const zipOne = (name, data) => zipFiles([{ name, data }]);
 async function saveMidi(){
   stop();
   if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save MIDI."; return; }
@@ -518,6 +524,21 @@ async function saveMidi(){
     await dl.save({ filename: zip, data: zipOne(mid, midiBytes()) });
     $("msg").textContent = "Saved " + zip + ". Open the zip to get the .mid file.";
   } catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
+}
+async function saveBoth(){
+  stop();
+  if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save."; return; }
+  const btn = $("both"); btn.disabled = true; btn.textContent = "Rendering…";
+  try {
+    $("msg").textContent = "Rendering the loop with " + SOUNDS[S.inst].n + "…";
+    await loadLame();
+    const mp3 = new Uint8Array(await (await renderMp3()).arrayBuffer());
+    const zip = fileName("zip");
+    $("msg").textContent = "Saving…";
+    await dl.save({ filename: zip, data: zipFiles([{ name: fileName("mid"), data: midiBytes() }, { name: fileName("mp3"), data: mp3 }]) });
+    $("msg").textContent = "Saved " + zip + " with the .mid and the .mp3 inside.";
+  } catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
+  btn.disabled = false; btn.textContent = "Save MIDI + MP3";
 }
 async function saveMp3(){
   stop();
@@ -551,7 +572,7 @@ function roll(){
   syncUI(); rebuild(false); restartIfPlaying(); $("msg").textContent = "";
 }
 
-$("play").onclick = play; $("stop").onclick = stop; $("dice").onclick = roll; $("save").onclick = saveMidi; $("mp3").onclick = saveMp3;
+$("play").onclick = play; $("stop").onclick = stop; $("dice").onclick = roll; $("save").onclick = saveMidi; $("mp3").onclick = saveMp3; $("both").onclick = saveBoth;
 const pickCat = cat => { const ids = SOUNDS.map((x, i) => x.cat === cat ? i : -1).filter(i => i >= 0 && i !== S.inst); S.inst = ids[Math.floor(Math.random() * ids.length)]; syncUI(); save(); };
 $("rndPad").onclick = () => pickCat("Soft relaxing pads"); $("rndKey").onclick = () => pickCat("Distant mysterious piano & keys");
 $("again").onclick = () => { S.seed = (Math.random() * 2 ** 32) >>> 0; rebuild(false); restartIfPlaying(); };

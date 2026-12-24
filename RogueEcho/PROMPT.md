@@ -119,3 +119,5 @@ Modelled on `NeutralAmbient8_NNTranscription.mid` (in the repository root).
 - The generator is deterministic for a seed.
 - Loops are whole phrases, within one bar of 30 seconds.
 - The dice always picks Echo.
+
+- MIDI + MP3 button: one Save writes both files side by side with the same name (web: one .zip with both inside).

@@ -206,6 +206,7 @@ public:
                    initial, &filter, nullptr),
           callback (std::move (onDone))
     {
+        setComponentID ("arpvFilePanel");   // lets the self-test find the panel and press Save
         titleLabel.setText (title, juce::dontSendNotification);
         titleLabel.setJustificationType (juce::Justification::centredLeft);
         addAndMakeVisible (titleLabel);

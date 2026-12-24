@@ -131,7 +131,9 @@ public:
                                   "Named \"Key Scale BPM - Name\"; export key / octave are set in the Batch tab.");
         exportMp3Btn.setTooltip ("Render and save an MP3 (instrument, FX and Mixer): Save As with the automatic file name");
         exportWavBtn.setTooltip ("Render and export WAV (instrument, FX and Mixer): choose a folder, like Import MIDI");
+        exportBothBtn.setTooltip ("Save the MIDI and an MP3 of it together, side by side with the same automatic name (one Save As)");
         exportMidiBtn.onClick = [this] { exportMidi(); };
+        exportBothBtn.onClick = [this] { exportMidiAndMp3(); };
         exportMp3Btn.onClick = [this] { exportAudio ("mp3"); };
         exportWavBtn.onClick = [this] { exportAudio ("wav"); };
         dragZone.makeFile = [this] { return proc.writeTempMidiForDrag(); };
@@ -490,7 +492,7 @@ public:
     {
         return {
                  &renameBtn, &undoBtn, &redoBtn, &presetsBtn, &templatesBtn, &themeBox, &zoomBox, &maxBtn, &panicBtn,
-                 &exportMidiBtn, &dragZone, &exportMp3Btn, &exportWavBtn,
+                 &exportMidiBtn, &dragZone, &exportMp3Btn, &exportWavBtn, &exportBothBtn,
                  &sectionBox, &sectionLock, &modeBox, &modeLock, &styleBox, &styleLock, &density, &range, &speed, &length, &rest, &loopEnd, &dice, &newBtn, &variationBtn,
                  &chordBtn, &chordTypeBox, &chordLock, &loopBtn, &singleBtn, &hostSyncBtn, &instLock, &meter,
                  &restartBtn, &strumTypeBox, &strumKnob, &strumVaryKnob, &octaveKnob, &clearAllBtn, &importBtn, &recLoopBtn, &overdubBtn,
@@ -511,7 +513,7 @@ public:
 
     void firstLayoutDone() { roll.zoomToFit(); }
     void selectTab (int i) { if (mobile) showPage (i); else tabs.setCurrentTabIndex (juce::jlimit (0, tabs.getNumTabs() - 1, i)); }
-    void testSaveDialog() { exportMidi(); }   // snapshot hook: ARPV_DIALOG=save
+    void testSaveDialog (bool both = false) { if (both) exportMidiAndMp3(); else exportMidi(); }   // snapshot hook: ARPV_DIALOG=save / both
     bool isMobile() const { return mobile; }
 
     void addDesktopTabs()
@@ -612,7 +614,7 @@ public:
             &keyBox, &keyLock, &scaleBox, &scaleLock, &sigBox, &sigLock, &bpmSlider, &bpmLock, &progBox, &progLock, &noteLenBox, &noteLenLock,
             &chordBtn, &restartBtn, &chordTypeBox, &chordLock, &strumTypeBox, &loopBtn, &singleBtn, &hostSyncBtn,
             &strumKnob, &strumVaryKnob, &octaveKnob, &soundBtn, &fxBtn, &panicBtn,
-            &importBtn, &exportMidiBtn, &exportMp3Btn, &exportWavBtn, &themeBox };
+            &importBtn, &exportMidiBtn, &exportMp3Btn, &exportWavBtn, &exportBothBtn, &themeBox };
        #if ARPV_HAS_AUDIO_SETTINGS
         v.push_back (&audioBtn);
        #endif
@@ -662,7 +664,7 @@ public:
                                   { &strumTypeBox, 18 * b }, { &loopBtn, 10 * b }, { &singleBtn, 10 * b }, { &hostSyncBtn, 14 * b },
                                   { &strumKnob, 10 * b, nullptr, knobRows, true }, { &strumVaryKnob, 10 * b, nullptr, knobRows }, { &octaveKnob, 10 * b, nullptr, knobRows },
                                   { &soundBtn, 6 * b, nullptr, 1, true }, { &fxBtn, 6 * b }, { &panicBtn, 6 * b } });
-        std::vector<FlowItem> io { { &importBtn, 16 * b, nullptr, 1, true }, { &exportMidiBtn, 12 * b }, { &exportMp3Btn, 10 * b }, { &exportWavBtn, 10 * b } };
+        std::vector<FlowItem> io { { &importBtn, 16 * b, nullptr, 1, true }, { &exportBothBtn, 22 * b, nullptr, 1, true }, { &exportMidiBtn, 12 * b }, { &exportMp3Btn, 10 * b }, { &exportWavBtn, 10 * b } };
        #if ! (JUCE_ANDROID || JUCE_IOS)
         io.push_back ({ &dragZone, 16 * b });
        #endif
@@ -893,21 +895,22 @@ public:
         // ---------------- info strip
         {
             auto a = r.removeFromTop (30);
-            noteInfo.setBounds (a.removeFromLeft (132));
+            noteInfo.setBounds (a.removeFromLeft (118));
             auto put = [&a] (juce::Component& c, int w) { c.setBounds (a.removeFromLeft (w).reduced (2, 2)); };
-            put (keyBox, 62); put (keyLock, 22);
-            put (scaleBox, 150); put (scaleLock, 22);
-            put (sigBox, 70); put (sigLock, 22);
-            put (bpmSlider, 118); put (bpmLock, 22);
-            put (progBox, 150); put (progLock, 22);
-            put (noteLenBox, 112); put (noteLenLock, 22);
+            put (keyBox, 58); put (keyLock, 22);
+            put (scaleBox, 138); put (scaleLock, 22);
+            put (sigBox, 64); put (sigLock, 22);
+            put (bpmSlider, 108); put (bpmLock, 22);
+            put (progBox, 140); put (progLock, 22);
+            put (noteLenBox, 100); put (noteLenLock, 22);
             a.removeFromLeft (6);
-            put (recQuantize, 100); put (recLoopBtn, 80); put (overdubBtn, 78);
+            put (recQuantize, 94); put (recLoopBtn, 76); put (overdubBtn, 74);
             a.removeFromLeft (6);
+            exportBothBtn.setBounds (a.removeFromRight (86).reduced (2, 1));
             exportWavBtn.setBounds (a.removeFromRight (56).reduced (2, 1));
             exportMp3Btn.setBounds (a.removeFromRight (56).reduced (2, 1));
             exportMidiBtn.setBounds (a.removeFromRight (56).reduced (2, 1));
-            dragZone.setBounds (a.removeFromRight (100).reduced (2, 0));
+            dragZone.setBounds (a.removeFromRight (90).reduced (2, 0));
             importBtn.setBounds (a.removeFromRight (juce::jmin (96, a.getWidth())).reduced (2, 1));
         }
         r.removeFromTop (4);
@@ -1037,7 +1040,7 @@ private:
     IconButton maxBtn { IconButton::Square, "Maximize" }, panicBtn { IconButton::Skull, "Panic", true };
     UndoRedoButton undoBtn { false, "Undo (Ctrl+Z)" }, redoBtn { true, "Redo (Ctrl+Y)" };
     juce::ComboBox themeBox, zoomBox;
-    juce::TextButton exportMidiBtn { "MIDI" }, exportMp3Btn { "MP3" }, exportWavBtn { "WAV" };
+    juce::TextButton exportMidiBtn { "MIDI" }, exportMp3Btn { "MP3" }, exportWavBtn { "WAV" }, exportBothBtn { "MIDI + MP3" };
     MidiDragZone dragZone;
 
     juce::ComboBox sectionBox, modeBox, styleBox, chordTypeBox;
@@ -1197,6 +1200,27 @@ private:
                 juce::Array<juce::File> out { f };
                 const auto bf = ClipIO::bassFileFor (f);
                 if (bf.existsAsFile()) out.add (bf);
+                return out;
+            },
+            [this] (const juce::String& msg) { status (msg); });
+    }
+
+    /** One Save As for both: "Name.mid" (plus the bass file when Bass is on) and "Name.mp3" next to it. */
+    void exportMidiAndMp3()
+    {
+        stopForSave();
+        SaveFolder::saveAs (chooser, this, mobile, "Save MIDI + MP3",
+            ClipIO::safeFileName (proc.exportBaseName()) + ".mid",
+            [this] (const juce::File& f) -> juce::Array<juce::File>
+            {
+                const auto mid = f.withFileExtension ("mid"), mp3 = f.withFileExtension ("mp3");
+                if (! proc.exportMidi (mid)) return {};
+                juce::Array<juce::File> out { mid };
+                const auto bf = ClipIO::bassFileFor (mid);
+                if (bf.existsAsFile()) out.add (bf);
+                status ("Rendering " + mp3.getFileName() + "...");
+                const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
+                if (proc.exportAudio (mp3, loop ? 2 : 1, 5.0)) out.add (mp3);
                 return out;
             },
             [this] (const juce::String& msg) { status (msg); });
@@ -1407,12 +1431,19 @@ RogueEchoEditor::RogueEchoEditor (RogueEchoProcessor& p) : AudioProcessorEditor 
         const int barEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_BAR", "0").getIntValue();
         if (barEnv > 0) { proc.setSelectedBar (barEnv - 1); proc.rollDice(); }
         const auto dialogEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_DIALOG", {});
-        if (dialogEnv.startsWith ("save"))
-            juce::Timer::callAfterDelay (1200, [this] { view->testSaveDialog(); });
-        if (dialogEnv == "savego")   // press Save in the panel (self-test of the export)
+        if (dialogEnv.startsWith ("save") || dialogEnv.startsWith ("both"))
+            juce::Timer::callAfterDelay (1200, [this, dialogEnv] { view->testSaveDialog (dialogEnv.startsWith ("both")); });
+        if (dialogEnv == "savego" || dialogEnv == "bothgo")   // press Save in the panel (self-test of the export)
             juce::Timer::callAfterDelay (1800, [this]
             {
-                if (auto* panel = view->getChildComponent (view->getNumChildComponents() - 1))
+                std::function<juce::Component* (juce::Component&)> findPanel = [&findPanel] (juce::Component& c) -> juce::Component*
+                {
+                    if (c.getComponentID() == "arpvFilePanel") return &c;
+                    for (int i = c.getNumChildComponents(); --i >= 0;)
+                        if (auto* f = findPanel (*c.getChildComponent (i))) return f;
+                    return nullptr;
+                };
+                if (auto* panel = findPanel (*this))
                     panel->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
             });
         juce::Timer::callAfterDelay (2500, [this, snap]

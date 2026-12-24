@@ -63,7 +63,7 @@ jobs:
             Modelled on the Neutral Ambient 8 MIDI: each chord gets a **2-bar phrase**. The chord's low note echoes fast,
             then the 5th echoes and slows down, soft upper notes ring above, then a short pause.
             Sounds: 24 soft relaxing pads + 20 distant, mysterious piano & keys. Export: MIDI, MP3, WAV. Each roll of the dice makes a loop of about
-            **30 seconds**. Styles: Evolving, Neutral Ambient, Steady, Sparse; the dice often invents new chords.
+            **30 seconds**. Styles: Evolving, Neutral Ambient, Steady, Sparse; the dice often invents new chords. New MIDI + MP3 button saves both at once.
             **Windows:** `RogueEcho-Windows-x64.zip` (Standalone `Rogue Echo.exe` + `Rogue Echo.vst3`).
             **Mac, big-button mobile layout (StudioPort / iPhone / iPad):** `RogueEcho-Mobile-macOS.zip` (Rogue Echo Mobile VST3 + AU + app).
             **Android:** `RogueEcho-Android.apk` (Android 7.0+; allow "install unknown apps" once).

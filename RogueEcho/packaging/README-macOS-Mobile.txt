@@ -48,3 +48,5 @@ TIPS
     layout (good for holding the phone upright); wider than tall gives the landscape layout.
   - "Desktop Layout" on the Generator page switches this instance to the classic layout;
     "Mobile" (top left) switches back. The choice is saved with your project.
+
+- MIDI + MP3 button: one Save writes both files side by side with the same name (web: one .zip with both inside).
