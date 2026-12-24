@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rogue Echo</title>
+<meta name="claude:search" content="Rogue Echo is a dungeon echo-motif MIDI generator that runs in the browser. Roll the dice to make a loop of about 30 seconds where every bar plays four different notes and the last two echo four times. Play it with dozens of soft pads and distant piano sounds, see it on a torch-lit piano roll, and save it as MIDI or MP3. A mobile-friendly arpeggiator and melody generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#170f0b;--panel:#241711;--panel2:#2f1e15;--line:#4a3022;--ink:#f4e6d6;--dim:#c3a98f;--ember:#ff7a2f;--ember2:#ffb347;--blood:#e0434c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0%,#2b1911 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+main{max-width:1100px;margin:0 auto;padding:14px max(16px,3vw) 40px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{font:700 clamp(32px,7vw,48px)/1.05 Cinzel,serif;margin:0;color:var(--ember2);text-shadow:0 2px 0 #000,0 0 24px rgba(255,122,47,.35)}
+.sub{color:var(--dim);margin:2px 0 0}
+#name{font:600 clamp(19px,4.2vw,26px)/1.15 Cinzel,serif;color:var(--ink);margin:0;text-align:right}
+#meta{color:var(--dim);font-size:15px;text-align:right}
+.roll{position:relative;background:#120b08;border:2px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 0 40px rgba(0,0,0,.7),0 8px 30px rgba(0,0,0,.5)}
+canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
+.transport{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}
+button,select,input{font:inherit;color:var(--ink)}
+button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(#3a2519,#271810);font-weight:700;font-size:19px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ember2);outline-offset:2px}
+#play.on{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
+#dice{background:linear-gradient(#ff9a4d,#d9551a);color:#1b0d05;border-color:#ffb347;font-family:Cinzel,serif;font-size:20px}
+#save,#mp3{background:linear-gradient(#4a2e1f,#33201a)}
+button:disabled{opacity:.55}
+.ico{display:inline-block;vertical-align:-3px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px 14px}
+label{display:block;font-weight:700;color:var(--dim);font-size:15px;margin-bottom:5px}
+select,input[type=number]{width:100%;min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:18px}
+input[type=range]{width:100%;height:44px;accent-color:var(--ember)}
+.bpm{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}
+.bpm button{min-height:50px;font-size:24px}
+.bpm input{text-align:center}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.val{color:var(--ember2);font-weight:700}
+.toggle{display:flex;gap:8px}
+.toggle button{flex:1;min-height:50px;font-size:17px}
+.toggle button[aria-pressed=true]{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
+.how{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:12px 0 6px}
+.how span{text-align:center;padding:8px 0;border-radius:6px;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden}
+.how .n{background:#ff7a2f;color:#1b0d05}.how .e{background:#ffb347;color:#1b0d05}.how .p{background:#2a1b13;color:var(--dim);border:1px dashed var(--line)}
+p.note{color:var(--dim);margin:6px 0 0;font-size:15px}
+#msg{min-height:1.4em;color:var(--ember2);font-weight:700;margin:4px 0 10px}
+h2{font:700 22px/1.1 Cinzel,serif;color:var(--ember2);margin:22px 0 10px}
+a{color:var(--ember2)}
+@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice{grid-column:1/-1}#name,#meta{text-align:left}header{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Rogue Echo</h1><p class="sub">Dungeon echo motifs, in your browser</p></div>
+  <div><p id="name">Rolling…</p><div id="meta"></div></div>
+</header>
+
+<div class="roll"><canvas id="cv" aria-label="Piano roll of the current loop"></canvas></div>
+
+<div class="transport">
+  <button id="play" aria-pressed="false"><svg class="ico" width="20" height="20" viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg> Play</button>
+  <button id="stop"><svg class="ico" width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" rx="2" fill="currentColor"/></svg> Stop</button>
+  <button id="dice">Roll the dice</button>
+  <button id="save">Save MIDI</button>
+  <button id="mp3">Save MP3</button>
+</div>
+<div id="msg" role="status"></div>
+
+<div class="panel">
+  <div class="grid">
+    <div><label for="style">Echo style</label><select id="style"></select></div>
+    <div><label for="key">Key</label><select id="key"></select></div>
+    <div><label for="scale">Scale</label><select id="scale"></select></div>
+    <div><label for="prog">Chords</label><select id="prog"></select></div>
+    <div><label for="sig">Time signature</label><select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option></select></div>
+    <div><label for="bpm">Tempo (bpm)</label><div class="bpm"><button id="bpmDn" aria-label="Slower">−</button><input id="bpm" type="number" min="40" max="200" value="80" inputmode="numeric"><button id="bpmUp" aria-label="Faster">+</button></div></div>
+    <div><label for="inst">Sound</label><select id="inst"></select></div>
+    <div><label>Try a sound</label><div class="toggle"><button id="rndPad">Random pad</button><button id="rndKey">Random keys</button></div></div>
+    <div><div class="row"><label for="dens">Legato</label><span class="val" id="densV"></span></div><input id="dens" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+    <div><div class="row"><label for="range">Range</label><span class="val" id="rangeV"></span></div><input id="range" type="range" min="1" max="3" step="1" value="2"></div>
+    <div><label>Tape echo FX</label><div class="toggle"><button id="fxOn" aria-pressed="true">On</button><button id="fxOff" aria-pressed="false">Off</button></div></div>
+    <div><label>New notes, same settings</label><button id="again" style="width:100%;min-height:50px">New loop</button></div>
+  </div>
+</div>
+
+<h2>How every bar is built</h2>
+<div class="how" aria-hidden="true"><span class="n">1</span><span class="p"></span><span class="n">2</span><span class="p"></span><span class="n">3</span><span class="p"></span><span class="n">4</span><span class="e">3</span><span class="p"></span><span class="e">4</span><span class="e">3</span><span class="p"></span><span class="e">4</span><span class="e">3</span><span class="p"></span><span class="e">4</span></div>
+<div class="how" aria-hidden="true" style="margin-top:0"><span class="e" style="grid-column:span 2">3 + new 1</span><span class="e" style="grid-column:span 2">4 + new 2</span><span class="p" style="grid-column:span 12;text-align:start;padding-inline:8px">the next bar…</span></div>
+<p class="note">Four different notes from the bar's chord, then notes 3 and 4 echo four times at the same volume, a dotted eighth apart like a tape echo. The fourth echo lands on the start of the next bar's new notes. The shape repeats in every bar and follows the chords. Loops are about 30 seconds: the number of bars comes from the tempo.</p>
+
+<h2>Full apps</h2>
+<p class="note">The Windows VST3, Android app and Mac Mobile plugin (for StudioPort) are on the <a href="https://github.com/Culdsteve/Dungeon-Rogue/releases">Rogue Echo releases page</a>.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEYS = ["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+const SCALES = [
+  ["Natural Minor",[0,2,3,5,7,8,10]],["Harmonic Minor",[0,2,3,5,7,8,11]],["Dorian",[0,2,3,5,7,9,10]],
+  ["Phrygian",[0,1,3,5,7,8,10]],["Phrygian Dominant",[0,1,4,5,7,8,10]],["Dragon (Neapolitan Minor)",[0,1,3,5,7,8,11]],
+  ["Hungarian Minor",[0,2,3,6,7,8,11]],["Major (Ionian)",[0,2,4,5,7,9,11]],["Mixolydian",[0,2,4,5,7,9,10]],["Lydian",[0,2,4,6,7,9,11]]];
+const PROGS = ["i VI III VII","i iv V i","i II i VII","i VII VI VII","i IV i VII","i VI VII i","i iv VI V","I V vi IV","i III VII IV","i i VI VII"];
+const STYLES = ["Rising","Falling","Arch","Valley","Stepwise","Leaping","Zigzag","Wander"];
+/* Sound bank. o: oscillators [wave, ratio, gain]; u: unison voices; dt: detune cents; a/d/s/r: envelope (s);
+   c: filter cutoff Hz, ce: cutoff after the decay; q; fm: [ratio, index, decay s]; vib: [rate Hz, cents]; trem: [rate, depth];
+   rv: reverb send (distance); g: level */
+const PAD = (n, o, x) => Object.assign({ n, cat: "Soft relaxing pads", o, u: 3, dt: 9, a: 1.8, d: 1, s: 0.85, r: 3.5, c: 1400, rv: 0.5, g: 0.8 }, x);
+const KEY = (n, x) => Object.assign({ n, cat: "Distant mysterious piano & keys", o: [["sine",1,1],["triangle",2,0.12]], u: 1, dt: 0, a: 0.006, d: 3.5, s: 0, r: 2.5, c: 1800, fm: [1, 1.2, 0.9], rv: 0.55, g: 1 }, x);
+const OTHER = (n, cat, x) => Object.assign({ n, cat, u: 1, dt: 0, a: 0.003, d: 1.5, s: 0, r: 1.5, c: 6000, rv: 0.3, g: 1 }, x);
+const SOUNDS = [
+  PAD("Candlelit Calm", [["sine",1,0.8],["triangle",2,0.25]], { c: 1200, vib: [0.2, 3] }),
+  PAD("Sleeping Dragon", [["triangle",1,0.8],["sine",0.5,0.6]], { c: 650, a: 2.5 }),
+  PAD("Mossy Hollow", [["triangle",1,0.7],["triangle",1.003,0.6]], { c: 900, a: 2.2 }),
+  PAD("Feather Down", [["sine",1,0.8],["sine",1.5,0.3]], { c: 1800, a: 2.4, trem: [0.15, 0.1] }),
+  PAD("Lantern Glow", [["sawtooth",1,0.35],["triangle",1,0.5]], { c: 750, ce: 1100, a: 2 }),
+  PAD("Quiet Snowfall", [["sine",1,0.8],["sine",3,0.08]], { c: 2400, a: 2.6, r: 4.5, rv: 0.7 }),
+  PAD("Warm Blanket", [["triangle",1,0.8],["sawtooth",1,0.15],["sine",0.5,0.3]], { c: 800 }),
+  PAD("Still Lake", [["sine",1,0.8],["sine",2,0.3]], { u: 2, dt: 5, c: 3000, a: 3, r: 5, vib: [0.2, 2] }),
+  PAD("Distant Hearth", [["sawtooth",1,0.3],["sawtooth",1.005,0.3]], { c: 550, a: 2.5, rv: 0.75 }),
+  PAD("Dream Veil", [["triangle",1,0.7],["sine",4,0.06]], { c: 2000, a: 3, r: 5, rv: 0.7, trem: [0.1, 0.12] }),
+  PAD("Ember Rest", [["square",1,0.25],["triangle",1,0.5]], { c: 600, a: 2.2 }),
+  PAD("Cloud Cradle", [["sine",1,0.7],["triangle",1.5,0.3]], { u: 3, dt: 16, c: 1600, a: 3, r: 5 }),
+  PAD("Velvet Night", [["sawtooth",1,0.3],["sine",0.5,0.5]], { c: 500, a: 2.6 }),
+  PAD("Moonlit Moss", [["triangle",1,0.7],["square",2,0.08]], { c: 1300, a: 2.2, vib: [0.1, 3] }),
+  PAD("Healing Spring", [["sine",1,0.8],["sine",3,0.12]], { c: 2800, a: 2.6, r: 5, fm: [2, 0.15, 5] }),
+  PAD("Soft Fog", [["triangle",1,0.7],["triangle",1.004,0.5]], { u: 3, dt: 14, c: 700, q: 2, a: 3.5, r: 5, rv: 0.75 }),
+  PAD("Lullaby Strings", [["sawtooth",1,0.3],["sawtooth",1.004,0.3]], { u: 3, dt: 8, c: 1100, a: 1.4, vib: [4.5, 5] }),
+  PAD("Weightless", [["sine",1,0.7],["triangle",2,0.25]], { u: 3, dt: 22, c: 2200, a: 4, r: 6, rv: 0.8 }),
+  PAD("Silver Mist", [["square",1,0.15],["triangle",2,0.4]], { c: 1900, a: 2.5, vib: [0.1, 4] }),
+  PAD("Slumber Drone", [["sine",1,0.7],["triangle",0.5,0.5]], { c: 450, a: 3.5, r: 5 }),
+  KEY("Moonlight Keys", { fm: [2, 0.5, 1.5], d: 4.5, c: 2200 }),
+  KEY("Distant Grand", { fm: [1, 1.4, 1.1], d: 4.5, c: 1800, rv: 0.65 }),
+  KEY("Piano in the Next Room", { fm: [2, 0.6, 0.8], c: 1000, rv: 0.6 }),
+  KEY("Haunted Upright", { fm: [1.005, 1.3, 0.9], vib: [0.35, 9], c: 2400 }),
+  KEY("Echoing Ballroom", { fm: [1, 1, 2], d: 6, r: 5, c: 2000, rv: 0.8 }),
+  KEY("Mystery Celeste", { o: [["sine",1,1]], fm: [4, 0.6, 0.7], d: 3, c: 3500, vib: [0.3, 4] }),
+  KEY("Faded Rhodes", { fm: [1, 1.8, 0.7], s: 0.15, c: 1600, trem: [3.5, 0.3] }),
+  KEY("Underground Organ", { o: [["sine",1,0.6],["sine",2,0.35],["sine",0.5,0.3]], fm: null, a: 0.12, s: 0.9, r: 2, c: 1500, trem: [5.5, 0.1] }),
+  KEY("Crypt Harmonium", { o: [["square",1,0.25],["triangle",2,0.3]], fm: null, a: 0.25, s: 0.85, r: 1.8, c: 1000 }),
+  KEY("Clockwork Toy Piano", { o: [["sine",1,1],["sine",4.1,0.12]], fm: [3.5, 1, 0.3], d: 1.8, c: 4000, rv: 0.4 }),
+  KEY("Sunken Cathedral Piano", { fm: [0.5, 1, 3], d: 6, r: 5, c: 1300, rv: 0.85 }),
+  KEY("Ghost Wurly", { fm: [1, 2.2, 0.4], s: 0.2, c: 1400, trem: [5, 0.35] }),
+  KEY("Velvet Felt Keys", { fm: [1, 0.5, 0.6], a: 0.012, c: 900 }),
+  KEY("Secret Passage Keys", { fm: [1.5, 0.8, 1], vib: [0.25, 7], c: 1700 }),
+  KEY("Phantom Harpsichord", { o: [["sawtooth",1,0.35],["square",2,0.08]], fm: null, d: 2.2, c: 2500, ce: 900, vib: [0.4, 5] }),
+  KEY("Lonely Tower Piano", { fm: [1, 1, 2], d: 6, r: 5, c: 1500, rv: 0.75 }),
+  KEY("Misty Electric Piano", { o: [["sine",1,1],["sine",1,0.12]], fm: [1, 1.1, 1], s: 0.25, c: 1200, trem: [4, 0.2] }),
+  KEY("Abandoned Spinet", { o: [["triangle",1,0.8],["sawtooth",2,0.1]], fm: null, d: 3, c: 1600, vib: [0.3, 12] }),
+  OTHER("Ember Harp", "Harp, bells & more", { o: [["triangle",1,1],["sine",2,0.25]], d: 2, r: 1.6, c: 5000 }),
+  OTHER("Crypt Bells", "Harp, bells & more", { o: [["sine",1,1],["sine",2.76,0.35],["sine",5.4,0.12]], d: 3, r: 2.4, rv: 0.5 }),
+  OTHER("Music Box", "Harp, bells & more", { o: [["sine",2,1],["sine",4,0.18]], d: 1.5, r: 1.2 }),
+  OTHER("Rogue Lute", "Harp, bells & more", { o: [["sawtooth",1,0.5],["square",0.5,0.12]], d: 1, r: 0.7, c: 4200, ce: 700, q: 4 }),
+];
+const INSTS = SOUNDS.map(x => x.n);
+const ROMAN = {I:0,II:1,III:2,IV:3,V:4,VI:5,VII:6};
+const W1 = ["Crypt","Ashen","Hollow","Sunken","Cursed","Forsaken","Withered","Veiled","Ember","Shadow","Moss","Iron","Bone","Grim","Lantern","Ruined"];
+const W2 = ["Vault","Keep","Throne","Stair","Catacomb","Halls","Gate","Well","Altar","Tomb","Depths","Forge","Cellar","Spire","Labyrinth","Barrow"];
+const W3 = ["Elegy","Dirge","Lament","Chant","Echo","Requiem","Procession","Omen","Ballad","Vigil","Hymn","Refrain"];
+
+const fill = (id, arr) => $(id).innerHTML = arr.map((v,i) => `<option value="${i}">${v}</option>`).join("");
+fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("prog", PROGS); fill("style", STYLES);
+$("inst").innerHTML = [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
+  SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
+
+let S = { key:9, scale:0, prog:0, style:0, sig:4, bpm:80, inst:20, dens:0.6, range:2, fx:true, seed:12345, name:"" };
+let clip = null;
+
+function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ri = (r, n) => Math.floor(r() * n);
+
+function beatsPerBar(sig){ return sig === 6 ? 3 : sig; }   // in quarter notes
+function barsFor(bpm, sig){ return Math.max(1, Math.min(16, Math.round(30 * bpm / 60 / beatsPerBar(sig)))); }
+function degrees(prog){ return prog.split(/\s+/).map(t => ROMAN[t.toUpperCase().replace(/[^IV]/g,"")] ?? 0); }
+
+function generate(){
+  const r = rng(S.seed), sc = SCALES[S.scale][1], base = 48 + S.key + (S.key > 6 ? -12 : 0) + 12;
+  const midi = deg => base + Math.floor(deg / 7) * 12 + sc[((deg % 7) + 7) % 7];
+  const degs = degrees(PROGS[S.prog]), bpb = beatsPerBar(S.sig), bars = barsFor(S.bpm, S.sig);
+  const u = bpb / 16, len = 2 * u * (0.55 + S.dens * 0.4), style = STYLES[S.style], total = bars * bpb;
+  const perm = [0,1,2,3]; for (let i = 3; i > 0; i--){ const j = ri(r, i + 1); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  if (perm.join() === "0,1,2,3") perm.reverse();
+  const notes = [], chords = [];
+  for (let b = 0; b < bars; b++){
+    const d = degs[b % degs.length]; chords.push(d);
+    const pool = []; for (let o = 0; o < Math.max(2, S.range); o++) for (const k of [0,2,4]) pool.push(midi(d + k + o * 7));
+    pool.sort((x,y) => x - y);
+    let s = ri(r, Math.max(1, pool.length - 4)), pick;
+    const four = pool.slice(s, s + 4);
+    switch (style){
+      case "Rising": pick = four; break;
+      case "Falling": pick = [...four].reverse(); break;
+      case "Arch": pick = [four[0], four[2], four[3], four[1]]; break;
+      case "Valley": pick = [four[3], four[1], four[0], four[2]]; break;
+      case "Stepwise": { const st = d + 7 * ri(r, Math.max(1, S.range - 0)); pick = [0,1,2,3].map(k => midi(st + k)); break; }
+      case "Leaping": { const i0 = Math.min(s, pool.length - 5 < 0 ? 0 : pool.length - 5); const p = pool; pick = [p[i0], p[Math.min(p.length-1,i0+3)], p[Math.min(p.length-1,i0+1)], p[Math.min(p.length-1,i0+4)]]; break; }
+      case "Zigzag": pick = [four[0], four[2], four[1], four[3]]; break;
+      default: pick = perm.map(i => four[i]);
+    }
+    for (let i = 1; i < 4; i++) while (pick.slice(0, i).includes(pick[i])) pick[i] += pick[i] > pick[0] ? 12 : -12 + 24 * (i % 2);   // four different notes
+    const t0 = b * bpb;
+    const vel = [100 + ri(r, 14), 92 + ri(r, 12), 86 + ri(r, 12), 82 + ri(r, 12)];
+    const add = (p, at16, v, e) => notes.push({ t: (t0 + at16 * u) % total, d: len, p, v, e });
+    for (let i = 0; i < 4; i++) add(pick[i], 2 * i, vel[i], false);          // 4 new notes on the 8ths
+    for (let k = 1; k <= 4; k++){                                             // notes 3 + 4 echo 4 times, same volume,
+      add(pick[2], 4 + 3 * k, vel[2], true);                                  // a dotted 8th apart; the 4th echo lands
+      add(pick[3], 6 + 3 * k, vel[3], true);                                  // on the next bar's first new notes
+    }
+  }
+  notes.sort((a, b) => a.t - b.t || a.p - b.p);
+  for (let i = notes.length - 1; i > 0; i--){                                  // same pitch, same moment: one note
+    const j = notes.findIndex(m => m !== notes[i] && m.p === notes[i].p && Math.abs(m.t - notes[i].t) < 1e-6);
+    if (j >= 0 && j < i){ notes[j].v = Math.max(notes[j].v, notes[i].v); notes[j].e = notes[j].e && notes[i].e; notes.splice(i, 1); }
+  }
+  for (const n of notes){                                                     // no overlapping same-pitch notes
+    const nx = notes.find(m => m.p === n.p && m.t > n.t + 1e-6);
+    if (nx && n.t + n.d > nx.t) n.d = Math.max(u * 0.5, nx.t - n.t - 1e-4);
+    if (n.t + n.d > total) n.d = Math.max(u * 0.5, total - n.t - 1e-4);
+  }
+  const chordNames = chords.map(d => { const root = (S.key + sc[d]) % 12, third = (sc[(d+2)%7] - sc[d] + 12) % 12; return KEYS[root] + (third === 3 ? "m" : ""); });
+  return { notes, bars, bpb, chordNames, total: bars * bpb };
+}
+
+function newName(){ const r = rng(S.seed ^ 0x5bd1e995); const a = W1[ri(r,W1.length)], b = W2[ri(r,W2.length)], c = W3[ri(r,W3.length)];
+  return ri(r, 2) ? `${c} of the ${a} ${b}` : `${a} ${b} ${c}`; }
+
+function rebuild(keepName){
+  clip = generate();
+  if (!keepName || !S.name) S.name = newName();
+  $("name").textContent = S.name;
+  const secs = clip.total * 60 / S.bpm;
+  $("meta").textContent = `${KEYS[S.key]} ${SCALES[S.scale][0]} · ${S.bpm} bpm · ${clip.bars} bars · ${secs.toFixed(0)} s`;
+  $("densV").textContent = Math.round(S.dens * 100) + "%"; $("rangeV").textContent = S.range + " oct";
+  draw(); save();
+}
+
+function syncUI(){
+  for (const k of ["key","scale","prog","style","inst"]) $(k).value = S[k];
+  $("sig").value = S.sig; $("bpm").value = S.bpm; $("dens").value = S.dens; $("range").value = S.range;
+  $("fxOn").setAttribute("aria-pressed", S.fx); $("fxOff").setAttribute("aria-pressed", !S.fx);
+}
+
+/* ---------- piano roll ---------- */
+const cv = $("cv"), cx = cv.getContext("2d");
+let playPos = -1;
+function draw(){
+  if (!clip) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const ps = clip.notes.map(n => n.p), lo = Math.min(...ps) - 2, hi = Math.max(...ps) + 2;
+  const top = 30, rh = (h - top - 8) / (hi - lo + 1), bx = w / clip.total;
+  for (let p = lo; p <= hi; p++){ const blk = [1,3,6,8,10].includes(p % 12); cx.fillStyle = blk ? "#0e0806" : "#160d09"; cx.fillRect(0, top + (hi - p) * rh, w, rh); }
+  cx.font = "600 13px 'Alegreya Sans', sans-serif"; cx.textBaseline = "middle";
+  for (let b = 0; b < clip.bars; b++){
+    const x = b * clip.bpb * bx, bw = clip.bpb * bx;
+    cx.fillStyle = b % 2 ? "#2a1a12" : "#33201a"; cx.fillRect(x + 1, 4, bw - 2, 20);
+    cx.fillStyle = "#f4e6d6"; cx.textAlign = "center"; if (bw > 26) cx.fillText(clip.chordNames[b], x + bw / 2, 14);
+    cx.fillStyle = "#4a3022"; cx.fillRect(x, top, 1, h - top);
+  }
+  clip.notes.forEach((n, i) => {
+    const echo = n.e, y = top + (hi - n.p) * rh, x = n.t * bx;
+    const g = cx.createLinearGradient(0, y, 0, y + rh);
+    g.addColorStop(0, echo ? "#ffd08a" : "#ff9a4d"); g.addColorStop(1, echo ? "#e99a2c" : "#d9551a");
+    cx.fillStyle = g; const nw = Math.max(3, n.d * bx - 1), nh = Math.max(3, rh - 1);
+    cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, nw, nh, Math.min(4, nh / 2)) : cx.rect(x, y, nw, nh); cx.fill();
+    if (playPos >= n.t && playPos < n.t + n.d){ cx.shadowColor = "#ffb347"; cx.shadowBlur = 14; cx.fill(); cx.shadowBlur = 0; }
+  });
+  if (playPos >= 0){ cx.fillStyle = "#fff3e0"; cx.fillRect(playPos * bx, top, 2, h - top); }
+}
+const ro = new ResizeObserver(draw); ro.observe(cv);
+
+/* ---------- audio ---------- */
+let ac = null, bus = null, playing = false, startTime = 0, nextIdx = 0, loopN = 0, timer = null, raf = 0;
+function impulse(ctx, secs){
+  const len = Math.floor(ctx.sampleRate * secs), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++){ const d = buf.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < len; i++){ lp = lp * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = lp * (1 - i / len) ** 2.6; } }
+  return buf;
+}
+/* master bus: dry + tape echo + a dark hall reverb (the "distance") */
+function makeBus(ctx){
+  const B = { ctx };
+  B.master = ctx.createGain(); B.master.gain.value = 0.5;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
+  B.master.connect(comp); comp.connect(ctx.destination);
+  B.echo = ctx.createGain(); B.echo.gain.value = S.fx ? 0.32 : 0;
+  B.dl = ctx.createDelay(2); const fb = ctx.createGain(), tone = ctx.createBiquadFilter();
+  tone.type = "lowpass"; tone.frequency.value = 2400; fb.gain.value = 0.5;
+  B.echo.connect(B.dl); B.dl.connect(tone); tone.connect(fb); fb.connect(B.dl); tone.connect(B.master);
+  B.dl.delayTime.value = Math.min(1.9, 60 / S.bpm * 0.75);
+  B.rev = ctx.createConvolver(); B.rev.buffer = impulse(ctx, 4.2);
+  const rl = ctx.createBiquadFilter(); rl.type = "lowpass"; rl.frequency.value = 3200;
+  const rg = ctx.createGain(); rg.gain.value = 0.9;
+  B.rev.connect(rl); rl.connect(rg); rg.connect(B.master);
+  return B;
+}
+function initAudio(){ if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); bus = makeBus(ac); }
+function setDelayTime(){ if (ac) bus.dl.delayTime.setTargetAtTime(Math.min(1.9, 60 / S.bpm * 0.75), ac.currentTime, 0.05); }
+function voice(B, n, t, dur){
+  const ctx = B.ctx, P = SOUNDS[S.inst] || SOUNDS[0];
+  const f = 440 * 2 ** ((n.p - 69) / 12), v = (n.v / 127) * 0.22 * P.g;
+  const out = ctx.createGain(); out.connect(B.master); out.connect(B.echo);
+  const rs = ctx.createGain(); rs.gain.value = P.rv; out.connect(rs); rs.connect(B.rev);
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = P.q || 0.7;
+  const kt = Math.min(2.2, (f / 262) ** 0.35), c0 = Math.min(16000, P.c * kt);
+  lp.frequency.setValueAtTime(c0, t);
+  if (P.ce) lp.frequency.exponentialRampToValueAtTime(Math.max(60, P.ce * kt), t + P.d);
+  lp.connect(out);
+  const rel = P.r, end = t + dur + rel * 1.2 + 0.1, env = out.gain, att = Math.min(P.a, Math.max(0.003, dur * 0.9));
+  env.setValueAtTime(0, t); env.linearRampToValueAtTime(v, t + att);
+  env.setTargetAtTime(v * P.s, t + att, P.d / 4);
+  env.cancelAndHoldAtTime ? env.cancelAndHoldAtTime(t + Math.max(dur, att)) : env.setValueAtTime(P.s > 0 ? v * P.s : v * 0.3, t + Math.max(dur, att));
+  env.setTargetAtTime(0, t + Math.max(dur, att), rel / 4);
+  const oscs = [];
+  let mod = null;
+  if (P.fm){ mod = ctx.createOscillator(); const mg = ctx.createGain(); mod.frequency.value = f * P.fm[0];
+    mg.gain.setValueAtTime(f * P.fm[1], t); mg.gain.setTargetAtTime(f * P.fm[1] * 0.05, t, P.fm[2] / 3); mod.connect(mg); mod.mg = mg; oscs.push(mod); }
+  let vib = null;
+  if (P.vib){ vib = ctx.createOscillator(); const vg = ctx.createGain(); vib.frequency.value = P.vib[0]; vg.gain.value = P.vib[1]; vib.connect(vg); vib.vg = vg; oscs.push(vib); }
+  if (P.trem){ const tr = ctx.createOscillator(), tg = ctx.createGain(), am = ctx.createGain(); tr.frequency.value = P.trem[0]; tg.gain.value = P.trem[1] * 0.5;
+    am.gain.value = 1 - P.trem[1] * 0.5; tr.connect(tg); tg.connect(am.gain); am.connect(lp); oscs.push(tr); var dest = am; } else var dest = lp;
+  const U = P.u || 1;
+  for (const [type, ratio, gain] of P.o) for (let k = 0; k < U; k++){
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f * ratio; o.detune.value = U > 1 ? (k / (U - 1) - 0.5) * 2 * P.dt : 0;
+    if (mod && ratio === 1) mod.mg.connect(o.frequency);
+    if (vib) vib.vg.connect(o.detune);
+    g.gain.value = gain / U; o.connect(g); g.connect(dest); oscs.push(o);
+  }
+  for (const o of oscs){ o.start(t); o.stop(end); }
+}
+function schedule(){
+  const spb = 60 / S.bpm, loopLen = clip.total * spb, ahead = ac.currentTime + 0.25;
+  while (true){
+    const n = clip.notes[nextIdx], t = startTime + loopN * loopLen + n.t * spb;
+    if (t > ahead) break;
+    if (t >= ac.currentTime - 0.02) voice(bus, n, t, n.d * spb);
+    if (++nextIdx >= clip.notes.length){ nextIdx = 0; loopN++; }
+  }
+}
+function frame(){
+  if (!playing) return;
+  const spb = 60 / S.bpm, loopLen = clip.total * spb;
+  playPos = (((ac.currentTime - startTime) % loopLen) + loopLen) % loopLen / spb;
+  draw(); raf = requestAnimationFrame(frame);
+}
+function play(){
+  initAudio(); ac.resume(); setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
+  if (playing) return;
+  playing = true; startTime = ac.currentTime + 0.08; nextIdx = 0; loopN = 0;
+  timer = setInterval(schedule, 50); schedule(); frame();
+  $("play").classList.add("on"); $("play").setAttribute("aria-pressed", "true");
+}
+function stop(){
+  const was = playing;
+  playing = false; clearInterval(timer); cancelAnimationFrame(raf); playPos = -1; draw();
+  if (ac && was){ ac.close(); ac = null; bus = null; }   // silences every ringing voice at once
+  $("play").classList.remove("on"); $("play").setAttribute("aria-pressed", "false");
+}
+function restartIfPlaying(){ if (playing){ stop(); setTimeout(play, 60); } }
+
+/* ---------- MP3: render one loop (plus its echo tail) offline, then encode ---------- */
+function loadLame(){
+  if (window.lamejs) return Promise.resolve();
+  return new Promise((ok, no) => { const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("the MP3 encoder didn't load")); document.head.appendChild(sc); });
+}
+async function renderMp3(){
+  const sr = 44100, spb = 60 / S.bpm, loopLen = clip.total * spb, tail = 5;
+  const off = new OfflineAudioContext(2, Math.ceil((loopLen + tail) * sr), sr), B = makeBus(off);
+  for (const n of clip.notes) voice(B, n, 0.05 + n.t * spb, n.d * spb);
+  const buf = await off.startRendering();
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  let peak = 0; for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  const gain = peak > 0 ? 0.79 / peak : 1;   // normalise to -2 dB
+  const to16 = (src, i0, i1) => { const o = new Int16Array(i1 - i0); for (let i = i0; i < i1; i++) o[i - i0] = Math.max(-32768, Math.min(32767, src[i] * gain * 32767)); return o; };
+  const enc = new lamejs.Mp3Encoder(2, sr, 192), parts = [];
+  for (let i = 0; i < L.length; i += 1152){ const j = Math.min(L.length, i + 1152); const m = enc.encodeBuffer(to16(L, i, j), to16(R, i, j)); if (m.length) parts.push(new Uint8Array(m)); }
+  const e = enc.flush(); if (e.length) parts.push(new Uint8Array(e));
+  return new Blob(parts, { type: "audio/mpeg" });
+}
+
+/* ---------- MIDI file ---------- */
+function vlq(n){ const b = [n & 127]; while (n >>= 7) b.unshift((n & 127) | 128); return b; }
+function midiBytes(){
+  const tpq = 480, ev = [];
+  for (const n of clip.notes){ const on = Math.round(n.t * tpq), off = Math.round((n.t + n.d) * tpq); ev.push([on, 1, n.p, n.v], [off, 0, n.p, 0]); }
+  ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const us = Math.round(60000000 / S.bpm), num = S.sig, den = S.sig === 6 ? 3 : 2;
+  const name = [...new TextEncoder().encode(S.name)];
+  let trk = [0, 0xff, 0x03, name.length, ...name, 0, 0xff, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xff, 0x58, 4, num, den, 24, 8];
+  let last = 0;
+  for (const [t, on, p, v] of ev){ trk.push(...vlq(t - last), on ? 0x90 : 0x80, p, v); last = t; }
+  const endT = Math.round(clip.total * tpq); trk.push(...vlq(Math.max(0, endT - last)), 0xff, 0x2f, 0);
+  const L = trk.length;
+  return new Uint8Array([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,tpq >> 8,tpq & 255, 0x4d,0x54,0x72,0x6b, L >>> 24 & 255, L >> 16 & 255, L >> 8 & 255, L & 255, ...trk]);
+}
+const fileName = (ext = "mid") => `${KEYS[S.key]} ${SCALES[S.scale][0]} ${S.bpm}bpm Rogue Echo ${STYLES[S.style]} - ${S.name}.${ext}`.replace(/[\\/:*?"<>|]/g, "");
+
+let dl = null;
+window.claude?.use?.("downloads").then(d => { dl = d; }).catch(() => {});
+async function saveMidi(){
+  stop();
+  if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save MIDI."; return; }
+  try {
+    const data = midiBytes();
+    await dl.save({ filename: fileName(), data: new Blob([data], { type: "audio/midi" }) });
+    $("msg").textContent = "Saved: " + fileName();
+  } catch (e) { $("msg").textContent = "Not saved" + (e && e.message ? ": " + e.message : "."); }
+}
+async function saveMp3(){
+  stop();
+  if (!dl){ $("msg").textContent = "Saving isn't available in this view. Open the page on claude.ai while signed in to save an MP3."; return; }
+  const btn = $("mp3"); btn.disabled = true; btn.textContent = "Rendering…";
+  try {
+    $("msg").textContent = "Rendering the loop with " + SOUNDS[S.inst].n + "…";
+    await loadLame();
+    const blob = await renderMp3();
+    $("msg").textContent = "Saving…";
+    await dl.save({ filename: fileName("mp3"), data: blob });
+    $("msg").textContent = "Saved: " + fileName("mp3");
+  } catch (e) { $("msg").textContent = "MP3 not saved" + (e && e.message ? ": " + e.message : "."); }
+  btn.disabled = false; btn.textContent = "Save MP3";
+}
+
+/* ---------- state ---------- */
+function save(){ try { localStorage.setItem("rogueEcho", JSON.stringify(S)); } catch (e) {} }
+window.claude?.hot?.snapshot?.(() => S);
+
+function roll(){
+  const r = rng((Math.random() * 2 ** 32) >>> 0);
+  S.key = ri(r, 12); S.scale = ri(r, 7); S.prog = ri(r, PROGS.length - 2); S.style = ri(r, STYLES.length);
+  S.bpm = 64 + ri(r, 40); S.sig = [4,4,4,3,6][ri(r, 5)]; S.inst = ri(r, SOUNDS.length - 4);
+  S.dens = Math.round((0.4 + r() * 0.5) * 20) / 20; S.range = 2; S.seed = (Math.random() * 2 ** 32) >>> 0;
+  syncUI(); rebuild(false); restartIfPlaying(); $("msg").textContent = "";
+}
+
+$("play").onclick = play; $("stop").onclick = stop; $("dice").onclick = roll; $("save").onclick = saveMidi; $("mp3").onclick = saveMp3;
+const pickCat = cat => { const ids = SOUNDS.map((x, i) => x.cat === cat ? i : -1).filter(i => i >= 0 && i !== S.inst); S.inst = ids[Math.floor(Math.random() * ids.length)]; syncUI(); save(); };
+$("rndPad").onclick = () => pickCat("Soft relaxing pads"); $("rndKey").onclick = () => pickCat("Distant mysterious piano & keys");
+$("again").onclick = () => { S.seed = (Math.random() * 2 ** 32) >>> 0; rebuild(false); restartIfPlaying(); };
+for (const k of ["key","scale","prog","style"]) $(k).onchange = () => { S[k] = +$(k).value; rebuild(true); restartIfPlaying(); };
+$("inst").onchange = () => { S.inst = +$("inst").value; save(); };
+$("sig").onchange = () => { S.sig = +$("sig").value; rebuild(true); restartIfPlaying(); };
+const setBpm = v => { S.bpm = Math.max(40, Math.min(200, Math.round(+v || 80))); $("bpm").value = S.bpm; setDelayTime(); rebuild(true); restartIfPlaying(); };
+$("bpm").onchange = () => setBpm($("bpm").value);
+$("bpmDn").onclick = () => setBpm(S.bpm - 2); $("bpmUp").onclick = () => setBpm(S.bpm + 2);
+$("dens").oninput = () => { S.dens = +$("dens").value; rebuild(true); };
+$("range").oninput = () => { S.range = +$("range").value; rebuild(true); };
+const setFx = on => { S.fx = on; syncUI(); if (bus) bus.echo.gain.value = on ? 0.32 : 0; save(); };
+$("fxOn").onclick = () => setFx(true); $("fxOff").onclick = () => setFx(false);
+
+function start(data){
+  let saved = data && data.seed ? data : null;
+  if (!saved){ try { saved = JSON.parse(localStorage.getItem("rogueEcho") || "null"); } catch (e) {} }
+  if (saved && typeof saved.seed === "number"){ S = Object.assign(S, saved);
+    if (!saved.v2){ S.inst = 20; S.v2 = 1; }                                   // older saves: sound numbers changed
+    if (!(S.inst >= 0 && S.inst < SOUNDS.length)) S.inst = 20; }
+  S.v2 = 1;
+  syncUI(); rebuild(true);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

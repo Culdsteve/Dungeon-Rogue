@@ -3,15 +3,17 @@
 **A dungeon echo-motif generator: Windows VST3 + app, Android app, and a Mac VST3/AU in the big-button mobile layout (for StudioPort on iPhone / iPad).**
 It is built on the Arpventcha engine and lives next to Dungeon Rogue v2 in this repository.
 
-Each bar plays **4 different notes**, then **the last two notes echo at the same volume** towards the end of the
-bar, then there is **a short pause**. The same shape repeats in every bar and follows the chords. Every roll of
-the dice makes a loop of about **30 seconds**.
+Each bar plays **4 different notes**, then **the last two notes echo 4 times at the same volume**, a dotted 8th
+apart like a tape echo. **The 4th echo lands on the start of the next bar's new notes.** The same shape repeats
+in every bar and follows the chords. Every roll of the dice makes a loop of about **30 seconds**.
 
 ```
-step:   1    2    3    4    5    6    7    8
-        A    C    E    G    E    G    .    .      <- bar 1 (Am)
-        F    A    C    E    C    E    .    .      <- bar 2 (F) ...
+16th:   0 . 2 . 4 . 6 7 . 9 10 . 12 13 . 15 | 16=0  18=2
+        A   C   E   G E   G  E    G  E    G  | E+F   G+A    <- bar 1 (Am) into bar 2 (F) ...
 ```
+
+Sounds: 24 soft relaxing pads and 20 distant, mysterious piano and keyboard sounds, plus Arpventcha's sounds.
+Export: MIDI, MP3 and WAV.
 
 The style sets the shape of the 4 notes: Rising, Falling, Arch, Valley, Stepwise, Leaping, Zigzag or Wander.
 

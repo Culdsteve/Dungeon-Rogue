@@ -631,7 +631,7 @@ static int selfTest()
         for (int i = 0; i < 600; ++i) seen.insert ((int) Generator::randomMode (dr));
         check (seen.size() == 1 && *seen.begin() == (int) GenMode::Echo, "dice: always picks Rogue Echo's echo style");
 
-        // ---- Rogue Echo: 4 different notes, the last two echo at the same volume, then a short pause; every bar
+        // ---- Rogue Echo: 4 different notes, then the last two echo 4 times at the same volume; every bar
         {
             bool shapeOk = true, detOk = true;
             for (int s = 0; s < Generator::echoStyles().size(); ++s)
@@ -644,24 +644,53 @@ static int selfTest()
                             g.lengthBars = Generator::barsForSeconds (30.0, ctx.bpm, ctx.beatsPerBar());
                             auto c = Generator::generate (ctx, g);
                             detOk &= c.notes == Generator::generate (ctx, g).notes;
-                            c.sortNotes();
-                            const double bpb = c.beatsPerBar(), step = bpb / 8.0;
-                            const int bars = (int) std::round (c.lengthBeats / bpb);
-                            bool ok = (int) c.notes.size() == bars * 6;
+                            const double bpb = c.beatsPerBar(), u = bpb / 16.0, total = c.lengthBeats;
+                            const int bars = (int) std::round (total / bpb);
+                            auto find = [&] (double t, int pitch) -> const Note*
+                            {
+                                t = std::fmod (t, total);
+                                for (auto& n : c.notes) if (n.pitch == pitch && std::abs (n.start - t) < 1.0e-6) return &n;
+                                return nullptr;
+                            };
+                            auto startsAt = [&] (double t) { std::vector<const Note*> v; for (auto& n : c.notes) if (std::abs (n.start - std::fmod (t, total)) < 1.0e-6) v.push_back (&n); return v; };
+                            bool ok = true;
+                            std::vector<int> n3 ((size_t) bars, -1), n4 ((size_t) bars, -1);
+                            std::vector<float> v3 ((size_t) bars, 0.0f), v4 ((size_t) bars, 0.0f);
+                            for (int b = 0; b < bars; ++b)   // notes 3 and 4 (16ths 4 and 6) never share their moment
+                            {
+                                auto a = startsAt (b * bpb + 4 * u), z = startsAt (b * bpb + 6 * u);
+                                ok &= a.size() == 1 && z.size() == 1;
+                                if (a.size() == 1) { n3[(size_t) b] = a[0]->pitch; v3[(size_t) b] = a[0]->velocity; }
+                                if (z.size() == 1) { n4[(size_t) b] = z[0]->pitch; v4[(size_t) b] = z[0]->velocity; }
+                            }
                             for (int b = 0; ok && b < bars; ++b)
                             {
-                                const Note* n = &c.notes[(size_t) b * 6];
-                                for (int i = 0; i < 6; ++i) ok &= std::abs (n[i].start - (b * bpb + i * step)) < 1.0e-6;
-                                std::set<int> four { n[0].pitch, n[1].pitch, n[2].pitch, n[3].pitch };
-                                ok &= four.size() == 4;                                                  // 4 different notes
-                                ok &= n[4].pitch == n[2].pitch && n[5].pitch == n[3].pitch;              // last two echo
-                                ok &= n[4].velocity == n[2].velocity && n[5].velocity == n[3].velocity;  // at the same volume
-                                ok &= n[5].end() <= b * bpb + 6 * step + 1.0e-6;                         // then a pause
+                                const double t0 = b * bpb;
+                                const int pb = (b + bars - 1) % bars;
+                                int four[4] = { -1, -1, n3[(size_t) b], n4[(size_t) b] }; float vel[4] = { 0, 0, v3[(size_t) b], v4[(size_t) b] };
+                                for (int i = 0; i < 2; ++i)   // notes 1 and 2 share their moment with the previous bar's 4th echo
+                                {
+                                    auto v = startsAt (t0 + 2 * i * u);
+                                    const int prevEcho = i == 0 ? n3[(size_t) pb] : n4[(size_t) pb];
+                                    for (auto* n : v) if (n->pitch != prevEcho || v.size() == 1) four[i] = n->pitch;
+                                    ok &= v.size() >= 1 && v.size() <= 2 && four[i] >= 0;
+                                }
+                                if (! ok) break;
+                                ok &= std::set<int> { four[0], four[1], four[2], four[3] }.size() == 4;   // 4 different notes (checked below via echoes too)
+                                for (int k = 1; k <= 4; ++k)                                               // notes 3 + 4 echo 4 times
+                                {
+                                    auto e3 = find (t0 + (4 + 3 * k) * u, four[2]);
+                                    auto e4 = find (t0 + (6 + 3 * k) * u, four[3]);
+                                    ok &= e3 != nullptr && e4 != nullptr;
+                                    if (k < 4 && e3 && e4) ok &= e3->velocity == vel[2] && e4->velocity == vel[3];   // at the same volume
+                                }
+                                ok &= find (t0 + 16 * u, four[2]) != nullptr;   // the 4th echo plays at the start of the next set of notes
                             }
+                            for (auto& n : c.notes) ok &= n.start >= -1.0e-9 && n.end() <= total + 1.0e-6;
                             if (! ok) std::cout << "        Echo / " << Generator::echoStyles()[s] << " scale " << sc << " " << sig.num << "/" << sig.den << " failed\n";
                             shapeOk &= ok;
                         }
-            check (shapeOk, "Rogue Echo: every bar = 4 different notes, notes 3+4 echo at the same volume, then a pause (all styles, 4/4 3/4 6/8)");
+            check (shapeOk, "Rogue Echo: every bar = 4 different notes, then notes 3+4 echo 4 times at the same volume, the last echo over the next bar's start (all styles, 4/4 3/4 6/8)");
             check (detOk, "Rogue Echo: deterministic for a seed");
             const double secs = Generator::barsForSeconds (30.0, 80.0, 4.0) * 4.0 * 60.0 / 80.0;
             bool lenOk = std::abs (secs - 30.0) < 0.1;
@@ -839,21 +868,21 @@ int main (int argc, char** argv)
 
     // Rogue Echo demos: every loop is about 30 seconds (bars chosen for the tempo)
     const std::vector<Demo> demos {
-        { "Crypt torch echo (Rising)",       "Elven Harp",       GenMode::Echo, "Rising",   "Natural Minor",    9, 80, "i VI III VII", 0.6f, 0.3f, 10, 11, 1, nullptr, 1.0, {4,4},
+        { "Crypt torch echo (Rising)",       "Moonlight Keys",   GenMode::Echo, "Rising",   "Natural Minor",    9, 80, "i VI III VII", 0.6f, 0.3f, 10, 11, 1, nullptr, 1.0, {4,4},
           0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Rising; tape echo FX" },
-        { "Catacomb bells (Falling)",        "Starlight Bells",  GenMode::Echo, "Falling",  "Phrygian",         4, 72, "i II i VII",   0.5f, 0.3f,  9, 23, 1, nullptr, 1.0, {4,4},
+        { "Catacomb bells (Falling)",        "Distant Grand",    GenMode::Echo, "Falling",  "Phrygian",         4, 72, "i II i VII",   0.5f, 0.3f,  9, 23, 1, nullptr, 1.0, {4,4},
           0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Falling" },
         { "Rogue's lute (Arch)",             "Silver Dulcimer",  GenMode::Echo, "Arch",     "Dorian",           2, 90, "i IV i VII",   0.7f, 0.4f, 11, 5,  1, nullptr, 1.0, {4,4},
           0, 0.0, 0.0f, 0, {}, false, 2, "Echo style, Arch" },
-        { "Dungeon music box (Valley)",      "Music Box",        GenMode::Echo, "Valley",   "Harmonic Minor",   4, 66, "i iv V i",     0.5f, 0.3f,  8, 77, 1, nullptr, 1.0, {4,4},
+        { "Dungeon music box (Valley)",      "Candlelit Calm",   GenMode::Echo, "Valley",   "Harmonic Minor",   4, 66, "i iv V i",     0.5f, 0.3f,  8, 77, 1, nullptr, 1.0, {4,4},
           0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Valley" },
-        { "Moss-stair steps (Stepwise)",     "Dream Keys",       GenMode::Echo, "Stepwise", "Natural Minor",    7, 84, "i VII VI VII", 0.6f, 0.3f, 10, 42, 1, nullptr, 1.0, {4,4},
+        { "Moss-stair steps (Stepwise)",     "Haunted Upright",  GenMode::Echo, "Stepwise", "Natural Minor",    7, 84, "i VII VI VII", 0.6f, 0.3f, 10, 42, 1, nullptr, 1.0, {4,4},
           0, 0.0, 0.0f, 0, {}, false, 2, "Echo style, Stepwise (scale steps)" },
         { "Dragon vault leaps (Leaping)",    "Dragon's Breath",  GenMode::Echo, "Leaping",  "Phrygian Dominant",4, 76, "i II i VII",   0.6f, 0.5f, 10, 9,  1, nullptr, 1.0, {4,4},
           0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Leaping" },
-        { "Waltz of the lost keep (3/4)",    "Crystal Chime",    GenMode::Echo, "Zigzag",   "Natural Minor",    2, 96, "i VI VII i",   0.6f, 0.3f, 16, 31, 1, nullptr, 1.0, {3,4},
+        { "Waltz of the lost keep (3/4)",    "Mystery Celeste",  GenMode::Echo, "Zigzag",   "Natural Minor",    2, 96, "i VI VII i",   0.6f, 0.3f, 16, 31, 1, nullptr, 1.0, {3,4},
           0, 0.0, 0.0f, 0, {}, false, 2, "Echo style, Zigzag in 3/4" },
-        { "Wandering shade (6/8)",           "Shepherd Flute",   GenMode::Echo, "Wander",   "Celtic (Hexatonic)", 2, 84, "i VII i VI",   0.6f, 0.4f, 14, 15, 1, nullptr, 1.0, {6,8},
+        { "Wandering shade (6/8)",           "Still Lake",       GenMode::Echo, "Wander",   "Celtic (Hexatonic)", 2, 84, "i VII i VI",   0.6f, 0.4f, 14, 15, 1, nullptr, 1.0, {6,8},
           0, 0.0, 0.0f, 0, {}, true, 2, "Echo style, Wander in 6/8" },
     };
 

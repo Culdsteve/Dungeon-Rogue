@@ -21,14 +21,19 @@ creating MIDI.
 
 ## How Rogue Echo creates MIDI (the Echo mode)
 
-Every bar is cut into 8 equal steps (eighth notes in 4/4):
+Every bar is cut into 16 equal steps (16th notes in 4/4):
 
-| steps | what plays |
+| 16th steps | what plays |
 |---|---|
-| 0–3 | **4 consecutive different notes** |
-| 4–5 | **the last two notes again (an echo), at the same volume** |
-| 6–7 | **a short pause** |
+| 0, 2, 4, 6 | **4 consecutive different notes** (8th notes) |
+| 7, 10, 13, 16 | **note 3 echoes 4 times** |
+| 9, 12, 15, 18 | **note 4 echoes 4 times** |
 
+- **The echoes keep the volume of the notes they repeat.** They come a dotted 8th (3 sixteenths) apart, like a
+  tape echo.
+- **The 4th echo plays over the start of the next bar's new notes** (steps 16 and 18 are the next bar's steps
+  0 and 2). The last bar's 4th echo wraps to the start of the loop, so the loop is seamless.
+- An echo that falls on the same pitch at the same moment as a new note merges into it.
 - The same style repeats in every remaining bar, following the chord of that bar. The notes come from the
   bar's chord (two octaves of chord tones); the Stepwise style uses scale steps instead.
 - Styles (the shape of the 4 notes):
@@ -44,13 +49,31 @@ Every bar is cut into 8 equal steps (eighth notes in 4/4):
   | Zigzag | up/down zigzag |
   | Wander | a random shape, the same in every bar |
 
-- **Echoes keep the volume of the notes they repeat.** The dice does not randomise velocities or gates in
-  Echo mode.
+- The dice does not randomise velocities or gates in Echo mode.
 - **Loops are about 30 seconds long:** bars = round(30 s × bpm / 60 / beats per bar), 1–16. The dice sets
   Length that way, and keeps Speed 1×, Rest 0 and Note length Free so the pattern stays exact.
 - Density sets how legato the notes are. Range sets how many octaves the chord pool spans.
 - Song sections do not drop notes from the pattern.
 - The dice always picks Echo. Arpeggio, Motif, Theme, Groove and Phrase stay in the mode drop-down.
+
+## Sounds
+
+- **24 soft relaxing pads** ("Soft Relaxing Pad"), such as Candlelit Calm, Sleeping Dragon, Still Lake, Soft Fog
+  and Weightless.
+- **20 distant, mysterious piano and keyboard sounds** ("Distant Piano & Keys"), such as Moonlight Keys (the
+  default), Distant Grand, Piano in the Next Room, Haunted Upright, Sunken Cathedral Piano and Ghost Wurly.
+- All of Arpventcha's sounds are still there.
+
+## Export
+
+- MIDI, MP3 and WAV: Save As with the automatic file name, in both the desktop and the mobile layout.
+
+## Web version
+
+- A phone-friendly web page with the same generator.
+- About 40 sounds: the pads, the piano and keys, and a few others.
+- A dark hall reverb and the tape echo.
+- Save MIDI, and Save MP3 (renders one loop offline and encodes it with lamejs).
 
 ## Downloads
 
@@ -68,10 +91,11 @@ Every bar is cut into 8 equal steps (eighth notes in 4/4):
 ## Self-tests
 
 - Every style, in 4/4, 3/4 and 6/8 and in several scales:
-  - every bar has exactly 6 notes;
-  - notes 1–4 are all different;
-  - notes 5–6 repeat notes 3–4 with the same velocity;
-  - nothing sounds in the last two steps.
+  - every bar's 4 new notes are all different;
+  - notes 3 and 4 echo 4 times, at 16ths 7/9, 10/12, 13/15 and 16/18;
+  - the first 3 echoes keep the same velocity;
+  - the 4th echo plays at the start of the next bar;
+  - every note lies inside the loop.
 - The generator is deterministic for a seed.
 - Loops land within one bar of 30 seconds.
 - The dice always picks Echo.

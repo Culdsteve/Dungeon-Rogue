@@ -120,11 +120,14 @@ namespace
         steps 0-3  the four notes      steps 4-5  echo of notes 3 and 4      steps 6-7  pause
     The four notes come from the bar's chord (or the scale for Stepwise), so the motif follows the
     progression while its shape (the style) repeats in every bar. */
+static constexpr int echoRepeats = 4;   // notes 3 and 4 echo 4 times
+
 static void writeEcho (Clip& c, const GenParams& p, int base, int octaves, bool sevenths)
 {
     const double bpb = c.beatsPerBar();
-    const double step = bpb / 8.0;
+    const double u = bpb / 16.0;                      // a sixteenth of the bar (a 16th note in 4/4)
     const int bars = juce::jmax (1, (int) std::round (c.lengthBeats / bpb));
+    const double total = bars * bpb;
     const int style = juce::jlimit (0, echoStyles().size() - 1, p.style);
     juce::Random shapeR (p.seed * 31337 + 11);
     // Wander: one random shape (4 different positions in the chord pool) used in every bar
@@ -171,20 +174,47 @@ static void writeEcho (Clip& c, const GenParams& p, int base, int octaves, bool 
         for (int i = 0; i < 4; ++i)
             vel[i] = juce::jlimit (0.3f, 1.0f, (i == 0 ? 0.86f : 0.74f) + (velR.nextFloat() - 0.5f) * 0.08f);
 
-        auto add = [&] (int pitch, int stepIndex, float v)
+        auto add = [&] (int pitch, double at16, float v)
         {
             Note nt;
             nt.pitch = juce::jlimit (0, 127, pitch);
-            nt.start = t0 + stepIndex * step;
-            nt.length = step * sustain;
+            nt.start = std::fmod (t0 + at16 * u, total);   // the last echo of the last bar wraps to the loop start
+            nt.length = 2.0 * u * sustain;
             nt.velocity = v;
             c.notes.push_back (nt);
         };
-        for (int i = 0; i < 4; ++i) add (four[i], i, vel[i]);
-        add (four[2], 4, vel[2]);   // the echo: notes 3 and 4 again, at the same volume
-        add (four[3], 5, vel[3]);
-        // steps 6 and 7: the short pause before the next bar
+        // The 4 new notes, as 8th notes: 16ths 0, 2, 4, 6
+        for (int i = 0; i < 4; ++i) add (four[i], 2 * i, vel[i]);
+        // Notes 3 and 4 echo 4 times, at the same volume, every dotted 8th (3 sixteenths), like a tape echo:
+        //   note 3 at 7, 10, 13, 16 and note 4 at 9, 12, 15, 18, so the 4th echo plays over
+        //   the start of the next bar's new notes.
+        for (int k = 1; k <= echoRepeats; ++k)
+        {
+            add (four[2], 4 + 3 * k, vel[2]);
+            add (four[3], 6 + 3 * k, vel[3]);
+        }
     }
+
+    // An echo that lands on the same pitch at the same moment as a new note merges into it;
+    // and a note is cut short where the same pitch plays again (no overlapping same-pitch notes).
+    std::sort (c.notes.begin(), c.notes.end(), [] (const Note& a, const Note& b) { return a.start < b.start || (a.start == b.start && a.pitch < b.pitch); });
+    std::vector<Note> merged;
+    for (auto& n : c.notes)
+    {
+        bool dup = false;
+        for (auto& m : merged)
+            if (m.pitch == n.pitch && std::abs (m.start - n.start) < 1.0e-6) { m.velocity = juce::jmax (m.velocity, n.velocity); dup = true; break; }
+        if (! dup) merged.push_back (n);
+    }
+    for (size_t i = 0; i < merged.size(); ++i)
+        for (size_t j = i + 1; j < merged.size(); ++j)
+            if (merged[j].pitch == merged[i].pitch)
+            {
+                if (merged[j].start < merged[i].end()) merged[i].length = juce::jmax (u * 0.5, merged[j].start - merged[i].start - 1.0e-4);
+                break;
+            }
+    for (auto& n : merged) if (n.end() > total) n.length = juce::jmax (u * 0.5, total - n.start - 1.0e-4);
+    c.notes = std::move (merged);
 }
 
 static Clip generateBase (const Clip& context, const GenParams& p)

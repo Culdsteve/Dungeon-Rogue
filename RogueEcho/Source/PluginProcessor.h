@@ -153,7 +153,7 @@ public:
     // ---- synth presets & templates
     void applySynthPreset (const arp::SynthPreset&);
     arp::SynthPreset currentSynthAsPreset (const juce::String& name) const;
-    juce::String currentPresetName { "Elven Aurora" }, currentPresetCategory { "Fantasy Pad" };
+    juce::String currentPresetName { "Moonlight Keys" }, currentPresetCategory { "Distant Piano & Keys" };
     void applyEqPreset (int index);
     void randomSynthPreset (const juce::String& category = {});
 
