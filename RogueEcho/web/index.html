@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rogue Echo</title>
-<meta name="claude:search" content="Rogue Echo is a dungeon echo-motif MIDI generator that runs in the browser. Roll the dice to make a loop of about 30 seconds where every bar plays four different notes and the last two echo four times. Play it with dozens of soft pads and distant piano sounds, see it on a torch-lit piano roll, and save it as MIDI or MP3. A mobile-friendly arpeggiator and melody generator.">
+<meta name="claude:search" content="Rogue Echo is an ambient echo-motif MIDI generator that runs in the browser. Roll the dice to make a loop of about 30 seconds of 2-bar phrases where a low note and the fifth echo under soft held upper notes, modelled on a neutral ambient MIDI. Play it with dozens of soft pads and distant piano sounds, see it on a torch-lit piano roll, and save it as MIDI or MP3. A mobile-friendly arpeggiator and melody generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -74,7 +74,7 @@ a{color:var(--ember2)}
 
 <div class="panel">
   <div class="grid">
-    <div><label for="style">Echo style</label><select id="style"></select></div>
+    <div><label for="style">Style</label><select id="style"></select></div>
     <div><label for="key">Key</label><select id="key"></select></div>
     <div><label for="scale">Scale</label><select id="scale"></select></div>
     <div><label for="prog">Chords</label><select id="prog"></select></div>
@@ -82,17 +82,18 @@ a{color:var(--ember2)}
     <div><label for="bpm">Tempo (bpm)</label><div class="bpm"><button id="bpmDn" aria-label="Slower">−</button><input id="bpm" type="number" min="40" max="200" value="80" inputmode="numeric"><button id="bpmUp" aria-label="Faster">+</button></div></div>
     <div><label for="inst">Sound</label><select id="inst"></select></div>
     <div><label>Try a sound</label><div class="toggle"><button id="rndPad">Random pad</button><button id="rndKey">Random keys</button></div></div>
-    <div><div class="row"><label for="dens">Legato</label><span class="val" id="densV"></span></div><input id="dens" type="range" min="0" max="1" step="0.05" value="0.6"></div>
-    <div><div class="row"><label for="range">Range</label><span class="val" id="rangeV"></span></div><input id="range" type="range" min="1" max="3" step="1" value="2"></div>
+    <div><div class="row"><label for="dens">Held notes</label><span class="val" id="densV"></span></div><input id="dens" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+    <div><div class="row"><label for="range">Soft upper notes</label><span class="val" id="rangeV"></span></div><input id="range" type="range" min="0" max="1" step="0.1" value="1"></div>
     <div><label>Tape echo FX</label><div class="toggle"><button id="fxOn" aria-pressed="true">On</button><button id="fxOff" aria-pressed="false">Off</button></div></div>
     <div><label>New notes, same settings</label><button id="again" style="width:100%;min-height:50px">New loop</button></div>
   </div>
 </div>
 
-<h2>How every bar is built</h2>
-<div class="how" aria-hidden="true"><span class="n">1</span><span class="p"></span><span class="n">2</span><span class="p"></span><span class="n">3</span><span class="p"></span><span class="n">4</span><span class="e">3</span><span class="p"></span><span class="e">4</span><span class="e">3</span><span class="p"></span><span class="e">4</span><span class="e">3</span><span class="p"></span><span class="e">4</span></div>
-<div class="how" aria-hidden="true" style="margin-top:0"><span class="e" style="grid-column:span 2">3 + new 1</span><span class="e" style="grid-column:span 2">4 + new 2</span><span class="p" style="grid-column:span 12;text-align:start;padding-inline:8px">the next bar…</span></div>
-<p class="note">Four different notes from the bar's chord, then notes 3 and 4 echo four times at the same volume, a dotted eighth apart like a tape echo. The fourth echo lands on the start of the next bar's new notes. The shape repeats in every bar and follows the chords. Loops are about 30 seconds: the number of bars comes from the tempo.</p>
+<h2>How every phrase is built</h2>
+<p class="note">Modelled on the Neutral Ambient 8 MIDI. Each chord gets a 2-bar phrase, about 5 seconds:</p>
+<div class="how" aria-hidden="true" style="grid-template-columns:repeat(24,minmax(0,1fr))">
+<span class="n" style="grid-column:span 6">low note echoes</span><span class="e" style="grid-column:span 10">5th echoes, slowing</span><span class="p" style="grid-column:span 8">rings out</span></div>
+<p class="note">The low note of the chord repeats quickly, then holds. The 5th of the key takes over, echoing quickly at first and then more slowly. Soft upper notes (the octave and the 9th) ring above. The phrase then fades into a short pause before the next chord. "Neutral Ambient" plays the file's own 6 phrase shapes in order, "Steady" repeats its clearest phrase, "Varied" mixes them, and "Sparse" leaves out the soft sprinkles. Loops are about 30 seconds.</p>
 
 <h2>Full apps</h2>
 <p class="note">The Windows VST3, Android app and Mac Mobile plugin (for StudioPort) are on the <a href="https://github.com/Culdsteve/Dungeon-Rogue/releases">Rogue Echo releases page</a>.</p>
@@ -106,8 +107,31 @@ const SCALES = [
   ["Natural Minor",[0,2,3,5,7,8,10]],["Harmonic Minor",[0,2,3,5,7,8,11]],["Dorian",[0,2,3,5,7,9,10]],
   ["Phrygian",[0,1,3,5,7,8,10]],["Phrygian Dominant",[0,1,4,5,7,8,10]],["Dragon (Neapolitan Minor)",[0,1,3,5,7,8,11]],
   ["Hungarian Minor",[0,2,3,6,7,8,11]],["Major (Ionian)",[0,2,4,5,7,9,11]],["Mixolydian",[0,2,4,5,7,9,10]],["Lydian",[0,2,4,6,7,9,11]]];
-const PROGS = ["i VI III VII","i iv V i","i II i VII","i VII VI VII","i IV i VII","i VI VII i","i iv VI V","I V vi IV","i III VII IV","i i VI VII"];
-const STYLES = ["Rising","Falling","Arch","Valley","Stepwise","Leaping","Zigzag","Wander"];
+// one chord per 2-bar phrase; the first is the one in the Neutral Ambient 8 file (E F C D E C in C major)
+const PROGS = ["iii IV I ii iii I","I V vi IV I V","vi IV I V vi I","I iii IV ii I V","ii IV I vi ii I","IV I V vi IV I","i VI III VII i VII","i iv VI III i VII","i VII VI VII i iv"];
+const STYLES = ["Neutral Ambient","Steady","Varied","Sparse"];
+/* Phrase templates taken from NeutralAmbient8 (6 phrases of ~5 s), quantized to triplet 8ths (24 per 2-bar phrase)
+   and cleaned of transcription glitches. [slot, length in slots, role, velocity]
+   Roles: L = the low note of the chord (fast echoes, then held), P = the 5th of the key (the echoing pivot),
+          U0 / U1 / Um = soft upper notes: the octave, the 9th and the 7th. */
+const TPL = {
+  A: [[0,1,"L",80],[1,2,"L",88],[3,1,"L",90],[4,1,"L",78],[5,1,"L",86],[6,16,"L",66],
+      [6,1,"P",70],[7,1,"P",93],[8,1,"P",94],[9,2,"P",86],[11,2,"P",84],[13,3,"P",80],[16,12,"P",66],
+      [0,16,"U1",60],[3,1,"U0",55],[4,2,"U0",52],[7,1,"U0",55],[8,2,"U0",53],[12,1,"U0",60],[17,1,"U0",54],[17,4,"U1",48]],
+  B: [[0,3,"U1",52],[0,1,"L",76],[1,1,"L",84],[3,3,"L",80],[3,3,"U0",55],[4,4,"U1",56],[6,3,"U0",58],
+      [6,1,"P",74],[7,1,"P",95],[8,1,"P",94],[9,3,"P",80],[11,1,"P",92],[12,12,"P",70],[7,15,"L",58],
+      [9,3,"U1",48],[10,5,"U0",53],[16,1,"U0",46],[19,1,"U1",44]],
+  C: [[0,3,"U0",70],[0,1,"L",74],[1,1,"L",83],[3,3,"L",82],[3,3,"U0",58],[6,2,"U0",48],[6,12,"L",61],
+      [6,1,"P",74],[7,1,"P",92],[8,1,"P",83],[9,1,"P",79],[10,3,"P",85],[12,4,"P",81],[17,5,"P",69],
+      [8,10,"Um",58],[18,2,"U0",44]],
+  D: [[0,2,"U1",74],[0,1,"L",73],[1,1,"L",82],[2,7,"U1",70],[3,1,"U0",74],[4,10,"U0",62],[6,1,"L",70],[10,2,"L",48],[14,2,"L",49],
+      [6,1,"P",62],[7,1,"P",91],[8,1,"P",87],[9,2,"P",76],[11,1,"P",86],[12,3,"P",76],[16,8,"P",68],
+      [8,16,"U1",58],[15,3,"U0",54],[20,3,"U0",47]],
+  E: [[0,1,"L",78],[1,4,"L",85],[5,1,"L",75],[6,4,"L",56],[10,4,"L",52],[14,3,"L",58],[18,2,"L",56],
+      [0,6,"U1",66],[7,7,"U1",56],[14,7,"U1",56],[3,3,"U0",70],[6,14,"U0",62],[21,3,"U0",52],
+      [6,2,"P",70],[8,3,"P",60],[12,1,"P",78],[13,2,"P",62],[15,9,"P",50]],
+};
+const FILE_ORDER = ["B","E","A","C","D","A"];   // the order of the phrases in the file
 /* Sound bank. o: oscillators [wave, ratio, gain]; u: unison voices; dt: detune cents; a/d/s/r: envelope (s);
    c: filter cutoff Hz, ce: cutoff after the decay; q; fm: [ratio, index, decay s]; vib: [rate Hz, cents]; trem: [rate, depth];
    rv: reverb send (distance); g: level */
@@ -169,62 +193,55 @@ fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("prog", PROGS); fi
 $("inst").innerHTML = [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
   SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
 
-let S = { key:9, scale:0, prog:0, style:0, sig:4, bpm:80, inst:20, dens:0.6, range:2, fx:true, seed:12345, name:"" };
+let S = { key:0, scale:7, prog:0, style:0, sig:4, bpm:92, inst:21, dens:0.6, range:1, fx:true, seed:12345, name:"" };
 let clip = null;
 
 function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const ri = (r, n) => Math.floor(r() * n);
 
 function beatsPerBar(sig){ return sig === 6 ? 3 : sig; }   // in quarter notes
-function barsFor(bpm, sig){ return Math.max(1, Math.min(16, Math.round(30 * bpm / 60 / beatsPerBar(sig)))); }
+function phrasesFor(bpm, sig){ return Math.max(1, Math.min(8, Math.round(30 / (2 * beatsPerBar(sig) * 60 / bpm)))); }
 function degrees(prog){ return prog.split(/\s+/).map(t => ROMAN[t.toUpperCase().replace(/[^IV]/g,"")] ?? 0); }
 
 function generate(){
-  const r = rng(S.seed), sc = SCALES[S.scale][1], base = 48 + S.key + (S.key > 6 ? -12 : 0) + 12;
+  const r = rng(S.seed), sc = SCALES[S.scale][1];
+  const base = 60 + S.key - (S.key > 6 ? 12 : 0);
   const midi = deg => base + Math.floor(deg / 7) * 12 + sc[((deg % 7) + 7) % 7];
-  const degs = degrees(PROGS[S.prog]), bpb = beatsPerBar(S.sig), bars = barsFor(S.bpm, S.sig);
-  const u = bpb / 16, len = 2 * u * (0.55 + S.dens * 0.4), style = STYLES[S.style], total = bars * bpb;
-  const perm = [0,1,2,3]; for (let i = 3; i > 0; i--){ const j = ri(r, i + 1); [perm[i], perm[j]] = [perm[j], perm[i]]; }
-  if (perm.join() === "0,1,2,3") perm.reverse();
-  const notes = [], chords = [];
-  for (let b = 0; b < bars; b++){
-    const d = degs[b % degs.length]; chords.push(d);
-    const pool = []; for (let o = 0; o < Math.max(2, S.range); o++) for (const k of [0,2,4]) pool.push(midi(d + k + o * 7));
-    pool.sort((x,y) => x - y);
-    let s = ri(r, Math.max(1, pool.length - 4)), pick;
-    const four = pool.slice(s, s + 4);
-    switch (style){
-      case "Rising": pick = four; break;
-      case "Falling": pick = [...four].reverse(); break;
-      case "Arch": pick = [four[0], four[2], four[3], four[1]]; break;
-      case "Valley": pick = [four[3], four[1], four[0], four[2]]; break;
-      case "Stepwise": { const st = d + 7 * ri(r, Math.max(1, S.range - 0)); pick = [0,1,2,3].map(k => midi(st + k)); break; }
-      case "Leaping": { const i0 = Math.min(s, pool.length - 5 < 0 ? 0 : pool.length - 5); const p = pool; pick = [p[i0], p[Math.min(p.length-1,i0+3)], p[Math.min(p.length-1,i0+1)], p[Math.min(p.length-1,i0+4)]]; break; }
-      case "Zigzag": pick = [four[0], four[2], four[1], four[3]]; break;
-      default: pick = perm.map(i => four[i]);
-    }
-    for (let i = 1; i < 4; i++) while (pick.slice(0, i).includes(pick[i])) pick[i] += pick[i] > pick[0] ? 12 : -12 + 24 * (i % 2);   // four different notes
-    const t0 = b * bpb;
-    const vel = [100 + ri(r, 14), 92 + ri(r, 12), 86 + ri(r, 12), 82 + ri(r, 12)];
-    const add = (p, at16, v, e) => notes.push({ t: (t0 + at16 * u) % total, d: len, p, v, e });
-    for (let i = 0; i < 4; i++) add(pick[i], 2 * i, vel[i], false);          // 4 new notes on the 8ths
-    for (let k = 1; k <= 4; k++){                                             // notes 3 + 4 echo 4 times, same volume,
-      add(pick[2], 4 + 3 * k, vel[2], true);                                  // a dotted 8th apart; the 4th echo lands
-      add(pick[3], 6 + 3 * k, vel[3], true);                                  // on the next bar's first new notes
+  const degs = degrees(PROGS[S.prog]), bpb = beatsPerBar(S.sig), phrases = phrasesFor(S.bpm, S.sig), bars = phrases * 2;
+  const slot = 2 * bpb / 24, total = bars * bpb, style = STYLES[S.style];
+  const hold = 0.7 + S.dens * 0.6, notes = [], chords = [];
+  const keys = Object.keys(TPL);
+  let prev = "";
+  for (let ph = 0; ph < phrases; ph++){
+    const d = degs[ph % degs.length]; chords.push(d, d);
+    let tk = style === "Steady" ? "A" : FILE_ORDER[ph % FILE_ORDER.length];
+    if (style === "Varied"){ do tk = keys[ri(r, keys.length)]; while (tk === prev); }
+    prev = tk;
+    const pitch = { L: d <= 3 ? midi(d) : midi(d - 7), P: midi(4), U0: midi(7), U1: midi(8), Um: midi(6) };
+    const t0 = ph * 2 * bpb;
+    let pCount = 0;
+    for (const [at, len, role, vel] of TPL[tk]){
+      const upper = role[0] === "U", short = len < 4;
+      if (upper && short && r() > S.range) continue;                       // Upper notes: how many soft sprinkles
+      if (style === "Sparse" && ((upper && short) || (role === "P" && short && ++pCount > 4))) continue;
+      const t = t0 + at * slot;
+      if (t >= total - 1e-6) continue;
+      const v = Math.max(30, Math.min(110, vel + ri(r, 7) - 3));
+      notes.push({ t, d: short ? len * slot * 0.85 : len * slot * hold, p: pitch[role], v, e: !upper && short, u: upper });
     }
   }
   notes.sort((a, b) => a.t - b.t || a.p - b.p);
   for (let i = notes.length - 1; i > 0; i--){                                  // same pitch, same moment: one note
     const j = notes.findIndex(m => m !== notes[i] && m.p === notes[i].p && Math.abs(m.t - notes[i].t) < 1e-6);
-    if (j >= 0 && j < i){ notes[j].v = Math.max(notes[j].v, notes[i].v); notes[j].e = notes[j].e && notes[i].e; notes.splice(i, 1); }
+    if (j >= 0 && j < i){ notes[j].v = Math.max(notes[j].v, notes[i].v); notes[j].d = Math.max(notes[j].d, notes[i].d); notes.splice(i, 1); }
   }
   for (const n of notes){                                                     // no overlapping same-pitch notes
     const nx = notes.find(m => m.p === n.p && m.t > n.t + 1e-6);
-    if (nx && n.t + n.d > nx.t) n.d = Math.max(u * 0.5, nx.t - n.t - 1e-4);
-    if (n.t + n.d > total) n.d = Math.max(u * 0.5, total - n.t - 1e-4);
+    if (nx && n.t + n.d > nx.t) n.d = Math.max(slot * 0.5, nx.t - n.t - 1e-4);
+    if (n.t + n.d > total) n.d = Math.max(slot * 0.5, total - n.t - 1e-4);
   }
   const chordNames = chords.map(d => { const root = (S.key + sc[d]) % 12, third = (sc[(d+2)%7] - sc[d] + 12) % 12; return KEYS[root] + (third === 3 ? "m" : ""); });
-  return { notes, bars, bpb, chordNames, total: bars * bpb };
+  return { notes, bars, bpb, chordNames, total };
 }
 
 function newName(){ const r = rng(S.seed ^ 0x5bd1e995); const a = W1[ri(r,W1.length)], b = W2[ri(r,W2.length)], c = W3[ri(r,W3.length)];
@@ -236,7 +253,7 @@ function rebuild(keepName){
   $("name").textContent = S.name;
   const secs = clip.total * 60 / S.bpm;
   $("meta").textContent = `${KEYS[S.key]} ${SCALES[S.scale][0]} · ${S.bpm} bpm · ${clip.bars} bars · ${secs.toFixed(0)} s`;
-  $("densV").textContent = Math.round(S.dens * 100) + "%"; $("rangeV").textContent = S.range + " oct";
+  $("densV").textContent = Math.round(S.dens * 100) + "%"; $("rangeV").textContent = Math.round(S.range * 100) + "%";
   draw(); save();
 }
 
@@ -267,7 +284,8 @@ function draw(){
   clip.notes.forEach((n, i) => {
     const echo = n.e, y = top + (hi - n.p) * rh, x = n.t * bx;
     const g = cx.createLinearGradient(0, y, 0, y + rh);
-    g.addColorStop(0, echo ? "#ffd08a" : "#ff9a4d"); g.addColorStop(1, echo ? "#e99a2c" : "#d9551a");
+    if (n.u){ g.addColorStop(0, "#c98a6a"); g.addColorStop(1, "#8f5a44"); }
+    else { g.addColorStop(0, echo ? "#ffd08a" : "#ff9a4d"); g.addColorStop(1, echo ? "#e99a2c" : "#d9551a"); }
     cx.fillStyle = g; const nw = Math.max(3, n.d * bx - 1), nh = Math.max(3, rh - 1);
     cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, nw, nh, Math.min(4, nh / 2)) : cx.rect(x, y, nw, nh); cx.fill();
     if (playPos >= n.t && playPos < n.t + n.d){ cx.shadowColor = "#ffb347"; cx.shadowBlur = 14; cx.fill(); cx.shadowBlur = 0; }
@@ -436,9 +454,11 @@ window.claude?.hot?.snapshot?.(() => S);
 
 function roll(){
   const r = rng((Math.random() * 2 ** 32) >>> 0);
-  S.key = ri(r, 12); S.scale = ri(r, 7); S.prog = ri(r, PROGS.length - 2); S.style = ri(r, STYLES.length);
-  S.bpm = 64 + ri(r, 40); S.sig = [4,4,4,3,6][ri(r, 5)]; S.inst = ri(r, SOUNDS.length - 4);
-  S.dens = Math.round((0.4 + r() * 0.5) * 20) / 20; S.range = 2; S.seed = (Math.random() * 2 ** 32) >>> 0;
+  const minor = r() < 0.3;
+  S.key = ri(r, 12); S.scale = minor ? [0,2][ri(r, 2)] : [7,8,9][ri(r, 3)];
+  S.prog = minor ? 6 + ri(r, 3) : ri(r, 6); S.style = [0,0,1,2,3][ri(r, 5)];
+  S.bpm = 84 + ri(r, 17); S.sig = 4; S.inst = ri(r, SOUNDS.length - 4);
+  S.dens = Math.round((0.45 + r() * 0.4) * 20) / 20; S.range = Math.round((0.6 + r() * 0.4) * 10) / 10; S.seed = (Math.random() * 2 ** 32) >>> 0;
   syncUI(); rebuild(false); restartIfPlaying(); $("msg").textContent = "";
 }
 
@@ -461,9 +481,9 @@ function start(data){
   let saved = data && data.seed ? data : null;
   if (!saved){ try { saved = JSON.parse(localStorage.getItem("rogueEcho") || "null"); } catch (e) {} }
   if (saved && typeof saved.seed === "number"){ S = Object.assign(S, saved);
-    if (!saved.v2){ S.inst = 20; S.v2 = 1; }                                   // older saves: sound numbers changed
+    if (!saved.v3){ S.key = 0; S.scale = 7; S.prog = 0; S.style = 0; S.sig = 4; S.bpm = 92; S.inst = 21; S.range = 1; S.v3 = 1; }                                   // older saves: sound numbers changed
     if (!(S.inst >= 0 && S.inst < SOUNDS.length)) S.inst = 20; }
-  S.v2 = 1;
+  S.v3 = 1;
   syncUI(); rebuild(true);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
