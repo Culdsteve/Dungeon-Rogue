@@ -1,0 +1,8 @@
+Epic Royal Battle includes:
+
+- JUCE 8 (https://juce.com), used under the AGPLv3 / JUCE licence terms.
+- Instrument samples taken from the FluidR3_GM SoundFont by Frank Wen (MIT licence):
+  Copyright (c) 2000-2002, 2008, 2012 Frank Wen; https://member.keymusician.com/Member/FluidR3_GM/
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files, to deal in the Software without restriction ... (MIT licence).
+- shine MP3 encoder (LGPL 2), see ThirdParty/shine/COPYING.

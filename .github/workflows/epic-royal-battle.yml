@@ -1,0 +1,121 @@
+name: Epic Royal Battle - build & release (Windows + macOS)
+
+on:
+  push:
+    branches: [ main, master, 'claude/**' ]
+    paths: [ 'EpicRoyalBattle/**', '!EpicRoyalBattle/**.md', '.github/workflows/epic-royal-battle.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: epic-royal-battle-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: EpicRoyalBattle
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (MSVC x64)
+        run: cmake -S . -B build -A x64 -DERB_BUILD_RENDER_TOOL=ON
+
+      - name: Build VST3 + Standalone + render tool
+        run: cmake --build build --config Release --parallel
+
+      - name: Engine self-test
+        run: build\ErbRender_artefacts\Release\ErbRender.exe --selftest
+
+      - name: Render audio examples
+        run: build\ErbRender_artefacts\Release\ErbRender.exe demos
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "dist/Epic Royal Battle"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item "build/EpicRoyalBattle_artefacts/Release/Standalone/Epic Royal Battle.exe" $out/
+          Copy-Item -Recurse "build/EpicRoyalBattle_artefacts/Release/VST3/Epic Royal Battle.vst3" $out/
+          Copy-Item packaging/README-Windows.txt $out/README.txt
+          Copy-Item packaging/THIRD_PARTY.txt $out/
+          Compress-Archive -Path "$out/*" -DestinationPath EpicRoyalBattle-Windows-x64.zip -Force
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: epic-royal-battle-1.0.${{ github.run_number }}
+          name: Epic Royal Battle 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          body: |
+            **Epic Royal Battle**: a royal fanfare and battle music generator (VST3 / AU instrument + app).
+            Noble, epic brass, trumpets, horns, strings and thundering timpani, medieval European in sound, modelled on
+            the Silver Trumpet MIDI. Each song is about 1.5 minutes: intro, theme, second theme, War drums / Herald's call /
+            Charge, full theme, finale. Styles: Royal fanfare, Battle charge, Noble anthem, Medieval march.
+            Five parts with 43 recorded sounds, host sync, MIDI out, Save MIDI / WAV / MP3, Drag MIDI, Endless mode.
+            **Windows:** `EpicRoyalBattle-Windows-x64.zip` (`Epic Royal Battle.exe` + `Epic Royal Battle.vst3`).
+            **Mac (Apple silicon + Intel):** `EpicRoyalBattle-macOS.zip` (app + VST3 + AU), added a few minutes after the Windows file.
+            **Audio examples:** the `.mp3` files below were rendered by this build (MIDI alongside).
+            **Web app (phone):** https://culdsteve.github.io/Arpventcha/epic-royal-battle/
+            Built from ${{ github.sha }}.
+          files: |
+            EpicRoyalBattle/EpicRoyalBattle-Windows-x64.zip
+            EpicRoyalBattle/demos/*.mp3
+            EpicRoyalBattle/demos/*.mid
+
+  macos:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: epic-royal-battle-1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Universal arm64 + x86_64)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DERB_BUILD_RENDER_TOOL=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build app + VST3 + AU + render tool
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Check architectures
+        run: |
+          A="build/EpicRoyalBattle_artefacts/Release"
+          lipo -info "$A/VST3/Epic Royal Battle.vst3/Contents/MacOS/Epic Royal Battle"
+          lipo -info "$A/AU/Epic Royal Battle.component/Contents/MacOS/Epic Royal Battle"
+
+      - name: Engine self-test
+        run: build/ErbRender_artefacts/Release/ErbRender --selftest
+
+      - name: Ad-hoc sign and package
+        run: |
+          A=build/EpicRoyalBattle_artefacts/Release
+          out="dist/Epic Royal Battle"
+          mkdir -p "$out"
+          cp -R "$A/VST3/Epic Royal Battle.vst3" "$A/AU/Epic Royal Battle.component" "$A/Standalone/Epic Royal Battle.app" "$out/"
+          for b in "$out/Epic Royal Battle.vst3" "$out/Epic Royal Battle.component" "$out/Epic Royal Battle.app"; do
+            codesign --force --deep --sign - "$b"
+            codesign --verify --deep --strict "$b"
+          done
+          cp packaging/README-macOS.txt "$out/README.txt"
+          cp packaging/THIRD_PARTY.txt "$out/"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent "Epic Royal Battle" ../EpicRoyalBattle-macOS.zip)
+          ls -la EpicRoyalBattle-macOS.zip
+
+      - name: Validate the Audio Unit (auval)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "dist/Epic Royal Battle/Epic Royal Battle.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a | grep -i erbt || true
+          auval -strict -v aumu Erb1 Erbt
+
+      - name: Add to the release
+        run: |
+          for i in $(seq 1 80); do gh release view "$TAG" > /dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" EpicRoyalBattle-macOS.zip --clobber
